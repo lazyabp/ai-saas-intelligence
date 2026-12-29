@@ -595,6 +595,74 @@
     "quantity": "数量",
     "cost": "成本",
     "verified": "已核实",
-    "selectAtLeastTwo": "请至少选择两个模型进行对比。"
+    "selectAtLeastTwo": "请至少选择两个模型进行对比。",
+    "modelSlug": "模型 slug"
+  },
+  "publicNav": {
+    "changes": "价格变更",
+    "methodology": "数据方法",
+    "about": "关于"
+  },
+  "publicTable": {
+    "model": "模型",
+    "rateType": "计费类型",
+    "rate": "已发布单价",
+    "conditions": "价格条件",
+    "noConditions": "无条件",
+    "source": "来源 / 核实时间"
+  },
+  "publicHome": {
+    "eyebrow": "AI API 定价与成本情报",
+    "title": "可逐行核对的已核实 AI API 定价",
+    "subtitle": "基于数据库的 AI 模型定价参考：精确十进制单价、结构化价格条件，以及每条记录对应的官方来源与核实时间。",
+    "lastVerified": "最后核实",
+    "statProviders": "已核实供应商",
+    "statModels": "已核实模型",
+    "statPrices": "已发布价格版本",
+    "statLastVerified": "最后核实",
+    "verifiedOnly": "仅已核实或已废弃",
+    "currentPrices": "当前开放版本",
+    "latestPrices": "最新已发布价格",
+    "priceTableNote": "所有数值均从数据库读取，每行均展示价格条件、来源 URL 与核实时间。",
+    "pillar1Title": "条件明确可查",
+    "pillar1Body": "区域、服务层级、上下文区间、批处理模式及供应商特有条件均以结构化方式存储，选择价格前必须完全匹配。",
+    "pillar2Title": "历史只追加",
+    "pillar2Body": "价格变更会关闭旧版本并插入新版本，历史记录不可覆盖或删除。",
+    "pillar3Title": "十进制而非浮点",
+    "pillar3Body": "金额使用 PostgreSQL NUMERIC 与 BigInt 定点计算；缺失价格绝不会被当作 0。"
+  },
+  "publicChanges": {
+    "subtitle": "按时间排列的已发布价格版本记录，包含旧单价、精确差额、价格条件与官方来源。",
+    "previous": "旧单价",
+    "current": "新单价",
+    "delta": "差额",
+    "closed": "已关闭",
+    "empty": "暂无已发布价格版本。"
+  },
+  "publicMethodology": {
+    "subtitle": "记录如何核实、价格条件如何匹配，以及成本估算如何计算。",
+    "s1Title": "核实状态",
+    "s1Body": "每条供应商、模型和价格记录都从 draft 或 unverified 开始；只有明确依据官方来源核实后的记录才会公开。种子数据不会自动核实。",
+    "s2Title": "来源可追溯",
+    "s2Body": "每个价格版本都保存官方来源 ID、来源 URL、核实时间、置信度及可选的审核变更原因；没有来源的价格不会进入公开账本。",
+    "s3Title": "十进制计算",
+    "s3Body": "金额与单位数量使用 PostgreSQL NUMERIC 存储，并通过 BigInt 定点引擎（scale 10^18、HALF_UP）计算；不同币种绝不直接相加或比较。",
+    "s4Title": "条件匹配",
+    "s4Body": "条件以规范键和保留的供应商特有键结构化存储；只有当请求条件完全匹配时才会选用该价格，缺失条件返回不完整结果而非静默默认值。",
+    "s5Title": "不可变历史",
+    "s5Body": "已发布价格只追加：变更时关闭当前版本的 effective_to，并插入带父版本链接与递增版本号的新版本；支持按时间点查询任意历史单价。",
+    "s6Title": "估算语义",
+    "s6Body": "计算器与对比结果均标注为估算，完整展示假设与来源追溯；当必需价格缺失或不兼容时成本为 null。"
+  },
+  "publicAbout": {
+    "subtitle": "面向 AI API 定价对比与真实使用成本估算的开放数据参考。",
+    "p1": "本平台的目标是让 AI API 定价可核查：不只是每个模型的标题数字，还包括精确单价、计费单位、价格条件、生效区间与每条数据的官方来源。",
+    "p2": "所有页面均从 PostgreSQL 情报数据库通过 Server Components 与经过校验的 API 读取数据，不在组件中硬编码价格；未核实数据不会公开。",
+    "p3": "可使用成本计算器进行精确十进制工作量估算，使用模型对比查看并排单价，并通过价格变更日志跟踪已发布价格版本。",
+    "dataTitle": "数据原则",
+    "data1": "不虚构供应商名称、模型 ID、价格或官方 URL。",
+    "data2": "每条价格均可追溯至官方来源和核实时间。",
+    "data3": "历史价格不可覆盖，可独立查询。",
+    "exploreTitle": "浏览数据"
   }
 }

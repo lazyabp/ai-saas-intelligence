@@ -120,6 +120,15 @@ function Header() {
           <Link href={localizedHref('/compare')} className="hidden sm:inline text-sm font-medium text-gray-700 hover:text-gray-900">
             {t('nav.compare')}
           </Link>
+          <Link href={localizedHref('/changes')} className="hidden md:inline text-sm font-medium text-gray-700 hover:text-gray-900">
+            {t('publicNav.changes')}
+          </Link>
+          <Link href={localizedHref('/methodology')} className="hidden md:inline text-sm font-medium text-gray-700 hover:text-gray-900">
+            {t('publicNav.methodology')}
+          </Link>
+          <Link href={localizedHref('/about')} className="hidden lg:inline text-sm font-medium text-gray-700 hover:text-gray-900">
+            {t('publicNav.about')}
+          </Link>
           <ThemeToggle />
           <LocaleSwitcher />
           <Suspense fallback={<div className="h-9" />}>

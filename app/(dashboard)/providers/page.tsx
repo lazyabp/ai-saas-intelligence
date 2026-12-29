@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Card, CardContent } from '@/components/ui/card';
 import { getServerLocale, getServerT } from '@/lib/i18n-server';
 import { localizedPath } from '@/lib/i18n';
 import { listSuppliers } from '@/lib/intelligence/queries';
@@ -9,6 +8,7 @@ import { supplierQuerySchema, PUBLIC_VERIFICATION_STATUSES } from '@/lib/intelli
 import { FilterBar } from '@/components/intelligence/filter-bar';
 import { Pagination } from '@/components/intelligence/pagination';
 import { StatusBadge } from '@/components/intelligence/status-badge';
+import { PageHeader } from '@/components/public/page-header';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getServerT();
@@ -35,11 +35,13 @@ export default async function ProvidersPage({
   const basePath = localizedPath('/providers', locale);
 
   return (
-    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-6">
-      <div>
-        <h1 className="text-3xl font-medium text-gray-900">{t('intelligence.publicProvidersTitle')}</h1>
-        <p className="text-sm text-gray-600 mt-1">{t('intelligence.publicProvidersSubtitle')}</p>
-      </div>
+    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+      <PageHeader
+        eyebrow={t('publicHome.eyebrow')}
+        title={t('intelligence.publicProvidersTitle')}
+        description={t('intelligence.publicProvidersSubtitle')}
+        meta={`${t('shared.total')}: ${page.total}`}
+      />
 
       <FilterBar
         action={basePath}
@@ -63,36 +65,44 @@ export default async function ProvidersPage({
         applyLabel={t('intelligence.apply')}
       />
 
-      <div className="grid gap-4 md:grid-cols-2">
-        {page.rows.map((row) => (
-          <Card key={row.id}>
-            <CardContent className="pt-6 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <Link href={localizedPath(`/providers/${row.slug}`, locale)} className="text-lg font-medium text-blue-600 hover:underline">
-                  {row.name}
-                </Link>
-                <StatusBadge status={row.verificationStatus} label={t(`intelligence.${row.verificationStatus}`)} />
-              </div>
-              <p className="text-xs font-mono text-gray-500">{row.slug}</p>
-              {row.providerCategory && <p className="text-sm text-gray-600">{row.providerCategory}</p>}
-              <div className="flex flex-wrap gap-3 text-xs text-gray-500 pt-1">
-                <a href={row.pricingUrl} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
-                  {t('intelligence.pricingPage')}
-                </a>
-                {row.documentationUrl && (
-                  <a href={row.documentationUrl} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
-                    {t('intelligence.documentation')}
+      <div className="border border-gray-200 bg-white overflow-x-auto">
+        <table className="w-full min-w-[820px] border-collapse text-left text-[13px]">
+          <thead>
+            <tr className="border-b border-gray-200 bg-gray-50 text-[11px] uppercase tracking-wider text-gray-600">
+              <th className="px-3 py-2.5 font-semibold">{t('intelligence.name')}</th>
+              <th className="px-3 py-2.5 font-semibold">{t('intelligence.category')}</th>
+              <th className="px-3 py-2.5 font-semibold">{t('intelligence.status')}</th>
+              <th className="px-3 py-2.5 font-semibold">{t('pricingIntel.verifiedAt')}</th>
+              <th className="px-3 py-2.5 font-semibold">{t('pricingIntel.sourceUrl')}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {page.rows.map((row) => (
+              <tr key={row.id} className="align-top hover:bg-gray-50/70">
+                <td className="px-3 py-2.5">
+                  <Link href={localizedPath(`/providers/${row.slug}`, locale)} className="font-medium text-gray-900 hover:text-orange-700">
+                    {row.name}
+                  </Link>
+                  <div className="font-mono text-[11px] text-gray-400">{row.slug}</div>
+                </td>
+                <td className="px-3 py-2.5 text-xs text-gray-600">{row.providerCategory ?? '—'}</td>
+                <td className="px-3 py-2.5"><StatusBadge status={row.verificationStatus} label={t(`intelligence.${row.verificationStatus}`)} /></td>
+                <td className="px-3 py-2.5 font-mono text-xs text-gray-600 whitespace-nowrap">
+                  {row.lastVerifiedAt ? new Date(row.lastVerifiedAt).toISOString().slice(0, 10) : '—'}
+                </td>
+                <td className="px-3 py-2.5">
+                  <a href={row.pricingUrl} target="_blank" rel="noopener noreferrer" className="block max-w-[260px] truncate text-xs text-orange-700 hover:underline" title={row.pricingUrl}>
+                    {row.pricingUrl}
                   </a>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+                </td>
+              </tr>
+            ))}
+            {page.rows.length === 0 && (
+              <tr><td colSpan={5} className="px-3 py-10 text-center text-sm text-gray-500">{t('intelligence.empty')}</td></tr>
+            )}
+          </tbody>
+        </table>
       </div>
-
-      {page.rows.length === 0 && (
-        <p className="text-sm text-gray-500 py-8 text-center">{t('intelligence.empty')}</p>
-      )}
 
       <Pagination
         basePath={basePath}

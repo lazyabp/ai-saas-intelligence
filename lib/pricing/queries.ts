@@ -205,6 +205,46 @@ export async function listPriceHistory(
   };
 }
 
+// Public price rows enriched with model/supplier labels for dense data tables.
+export async function getPublicPriceRows(options: {
+  modelId?: number;
+  supplierId?: number;
+  limit?: number;
+} = {}): Promise<
+  (PriceRate & { modelSlug: string; modelName: string; supplierName: string })[]
+> {
+  const filters: SQL[] = [
+    eq(aiPriceVersions.publicationStatus, 'published'),
+    eq(aiPriceVersions.verificationStatus, 'verified'),
+    inArray(aiModels.verificationStatus, [...PUBLIC_VERIFICATION_STATUSES]),
+    inArray(aiSuppliers.verificationStatus, [...PUBLIC_VERIFICATION_STATUSES])
+  ];
+  if (options.modelId) filters.push(eq(aiPriceVersions.modelId, options.modelId));
+  if (options.supplierId) filters.push(eq(aiPriceVersions.supplierId, options.supplierId));
+
+  const rows = await db
+    .select({
+      price: aiPriceVersions,
+      modelSlug: aiModels.slug,
+      modelName: aiModels.modelName,
+      supplierName: aiSuppliers.name
+    })
+    .from(aiPriceVersions)
+    .innerJoin(aiModels, eq(aiModels.id, aiPriceVersions.modelId))
+    .innerJoin(aiSuppliers, eq(aiSuppliers.id, aiPriceVersions.supplierId))
+    .where(and(...filters))
+    .orderBy(desc(aiPriceVersions.effectiveFrom), desc(aiPriceVersions.id))
+    .limit(options.limit ?? 50);
+
+  const prices = await attachConditions(rows.map((r) => r.price));
+  return rows.map((r, idx) => ({
+    ...prices[idx],
+    modelSlug: r.modelSlug,
+    modelName: r.modelName,
+    supplierName: r.supplierName
+  }));
+}
+
 export async function getModelRateSetsForCalculation(
   modelSlugs: readonly string[],
   options: { at?: string } = {}

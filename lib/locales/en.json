@@ -595,6 +595,74 @@
     "quantity": "Quantity",
     "cost": "Cost",
     "verified": "Verified",
-    "selectAtLeastTwo": "Select at least two models to compare."
+    "selectAtLeastTwo": "Select at least two models to compare.",
+    "modelSlug": "Model slug"
+  },
+  "publicNav": {
+    "changes": "Changes",
+    "methodology": "Methodology",
+    "about": "About"
+  },
+  "publicTable": {
+    "model": "Model",
+    "rateType": "Rate type",
+    "rate": "Published rate",
+    "conditions": "Pricing conditions",
+    "noConditions": "No conditions",
+    "source": "Source / verified"
+  },
+  "publicHome": {
+    "eyebrow": "AI API Pricing & Cost Intelligence",
+    "title": "Verified AI API pricing, comparable line by line",
+    "subtitle": "A database-backed reference for AI model pricing: exact decimal rates, structured conditions, official sources and verification timestamps on every record.",
+    "lastVerified": "Last verified",
+    "statProviders": "Verified providers",
+    "statModels": "Verified models",
+    "statPrices": "Published price versions",
+    "statLastVerified": "Last verified",
+    "verifiedOnly": "verified or deprecated only",
+    "currentPrices": "open current versions",
+    "latestPrices": "Latest published prices",
+    "priceTableNote": "All figures are read from the database; conditions, source URL and verification time are shown for every row.",
+    "pillar1Title": "Conditions are explicit",
+    "pillar1Body": "Region, service tier, context band, batch mode and provider-specific conditions are stored structurally and required to match before a rate is selected.",
+    "pillar2Title": "History is append-only",
+    "pillar2Body": "Price changes close the previous version and insert a successor; historical records cannot be overwritten or deleted.",
+    "pillar3Title": "Decimal, not floating point",
+    "pillar3Body": "Monetary values use PostgreSQL NUMERIC and BigInt fixed-point calculations; missing rates are never treated as zero."
+  },
+  "publicChanges": {
+    "subtitle": "Chronological log of published price versions with previous amounts, exact deltas, conditions and official sources.",
+    "previous": "Previous",
+    "current": "Current",
+    "delta": "Delta",
+    "closed": "closed",
+    "empty": "No published price versions yet."
+  },
+  "publicMethodology": {
+    "subtitle": "How records are verified, how conditions are matched, and how cost estimates are computed.",
+    "s1Title": "Verification status",
+    "s1Body": "Every provider, model and price starts as draft or unverified. Only records explicitly verified against an official source are published publicly. Seed data is never auto-verified.",
+    "s2Title": "Source traceability",
+    "s2Body": "Each price version stores an official source ID, source URL, verification timestamp, confidence and optional reviewer change reason. No price enters the public ledger without a source.",
+    "s3Title": "Decimal arithmetic",
+    "s3Body": "Amounts and unit quantities are stored as PostgreSQL NUMERIC and computed with a BigInt fixed-point engine (scale 10^18, HALF_UP). Different currencies are never summed or compared.",
+    "s4Title": "Condition matching",
+    "s4Body": "Conditions are stored structurally with canonical keys plus preserved provider-specific keys. A rate is selected only when all requested conditions match exactly; missing conditions produce an incomplete result rather than a silent default.",
+    "s5Title": "Immutable history",
+    "s5Body": "Published prices are append-only. A change closes the current version's effective_to and inserts a new version with a parent link and incremented version number. Point-in-time queries can retrieve any historical rate.",
+    "s6Title": "Estimate semantics",
+    "s6Body": "Calculator and comparison outputs are labeled estimates, state all assumptions and provenance, and return null costs when required rates are missing or incompatible."
+  },
+  "publicAbout": {
+    "subtitle": "An open, data-driven reference for comparing AI API pricing and estimating real usage costs.",
+    "p1": "This platform exists to make AI API pricing inspectable: not just a headline number per model, but the exact rate, billing unit, conditions, effective period and official source behind every figure.",
+    "p2": "Rather than hardcoding prices into UI components, every page reads from the PostgreSQL intelligence database through Server Components and validated APIs. Unverified data is never published.",
+    "p3": "Use the calculator for exact decimal workload estimates, the comparison view for side-by-side rates, and the changes log to track published price versions over time.",
+    "dataTitle": "Data principles",
+    "data1": "No invented provider names, model IDs, prices or official URLs.",
+    "data2": "Every price traces to an official source and verification time.",
+    "data3": "Historical prices are immutable and separately queryable.",
+    "exploreTitle": "Explore the data"
   }
 }

@@ -5,6 +5,7 @@ import { localizedPath } from '@/lib/i18n';
 import { listModels } from '@/lib/intelligence/queries';
 import { modelQuerySchema } from '@/lib/intelligence/validation';
 import { CalculatorForm } from '@/components/pricing/calculator-form';
+import { PageHeader } from '@/components/public/page-header';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getServerT();
@@ -31,10 +32,12 @@ export default async function CalculatorPage() {
 
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-6">
-      <div>
-        <h1 className="text-3xl font-medium text-gray-900">{t('pricingIntel.calculatorTitle')}</h1>
-        <p className="text-sm text-gray-600 mt-1">{t('pricingIntel.calculatorSubtitle')}</p>
-      </div>
+      <PageHeader
+        eyebrow={t('publicHome.eyebrow')}
+        title={t('pricingIntel.calculatorTitle')}
+        description={t('pricingIntel.calculatorSubtitle')}
+        meta={`${t('shared.total')}: ${models.length}`}
+      />
       {models.length === 0 ? (
         <p className="text-sm text-gray-600">{t('pricingIntel.noModels')}</p>
       ) : (

@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Card, CardContent } from '@/components/ui/card';
 import { getServerLocale, getServerT } from '@/lib/i18n-server';
 import { localizedPath } from '@/lib/i18n';
 import { listModels } from '@/lib/intelligence/queries';
@@ -9,6 +8,7 @@ import { modelQuerySchema, PUBLIC_VERIFICATION_STATUSES } from '@/lib/intelligen
 import { FilterBar } from '@/components/intelligence/filter-bar';
 import { Pagination } from '@/components/intelligence/pagination';
 import { StatusBadge } from '@/components/intelligence/status-badge';
+import { PageHeader } from '@/components/public/page-header';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getServerT();
@@ -35,11 +35,13 @@ export default async function ModelsPage({
   const basePath = localizedPath('/models', locale);
 
   return (
-    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-6">
-      <div>
-        <h1 className="text-3xl font-medium text-gray-900">{t('intelligence.publicModelsTitle')}</h1>
-        <p className="text-sm text-gray-600 mt-1">{t('intelligence.publicModelsSubtitle')}</p>
-      </div>
+    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+      <PageHeader
+        eyebrow={t('publicHome.eyebrow')}
+        title={t('intelligence.publicModelsTitle')}
+        description={t('intelligence.publicModelsSubtitle')}
+        meta={`${t('shared.total')}: ${page.total}`}
+      />
 
       <FilterBar
         action={basePath}
@@ -63,32 +65,54 @@ export default async function ModelsPage({
         applyLabel={t('intelligence.apply')}
       />
 
-      <div className="grid gap-4 md:grid-cols-2">
-        {page.rows.map((row) => (
-          <Card key={row.id}>
-            <CardContent className="pt-6 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <Link href={localizedPath(`/models/${row.slug}`, locale)} className="text-lg font-medium text-blue-600 hover:underline">
-                  {row.modelName}
-                </Link>
-                <StatusBadge status={row.verificationStatus} label={t(`intelligence.${row.verificationStatus}`)} />
-              </div>
-              <p className="text-xs font-mono text-gray-500">{row.modelId} · {row.slug}</p>
-              <p className="text-sm text-gray-600">
-                {t('intelligence.supplier')}:{' '}
-                <Link href={localizedPath(`/providers/${row.supplierSlug}`, locale)} className="text-blue-600 hover:underline">
-                  {row.supplierName}
-                </Link>
-              </p>
-              {row.modality && <p className="text-xs text-gray-500">{t('intelligence.modality')}: {row.modality}</p>}
-            </CardContent>
-          </Card>
-        ))}
+      <div className="border border-gray-200 bg-white overflow-x-auto">
+        <table className="w-full min-w-[900px] border-collapse text-left text-[13px]">
+          <thead>
+            <tr className="border-b border-gray-200 bg-gray-50 text-[11px] uppercase tracking-wider text-gray-600">
+              <th className="px-3 py-2.5 font-semibold">{t('intelligence.modelName')}</th>
+              <th className="px-3 py-2.5 font-semibold">{t('intelligence.supplier')}</th>
+              <th className="px-3 py-2.5 font-semibold">{t('intelligence.modality')}</th>
+              <th className="px-3 py-2.5 font-semibold text-right">{t('intelligence.contextWindow')}</th>
+              <th className="px-3 py-2.5 font-semibold">{t('pricingIntel.sourceUrl')}</th>
+              <th className="px-3 py-2.5 font-semibold">{t('pricingIntel.verifiedAt')}</th>
+              <th className="px-3 py-2.5 font-semibold">{t('intelligence.status')}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {page.rows.map((row) => (
+              <tr key={row.id} className="align-top hover:bg-gray-50/70">
+                <td className="px-3 py-2.5">
+                  <Link href={localizedPath(`/models/${row.slug}`, locale)} className="font-medium text-gray-900 hover:text-orange-700">
+                    {row.modelName}
+                  </Link>
+                  <div className="font-mono text-[11px] text-gray-400">{row.modelId}</div>
+                </td>
+                <td className="px-3 py-2.5">
+                  <Link href={localizedPath(`/providers/${row.supplierSlug}`, locale)} className="text-xs text-orange-700 hover:underline">
+                    {row.supplierName}
+                  </Link>
+                </td>
+                <td className="px-3 py-2.5 text-xs text-gray-600">{row.modality ?? '—'}</td>
+                <td className="px-3 py-2.5 text-right font-mono tabular-nums text-xs text-gray-600">{row.contextWindow ?? '—'}</td>
+                <td className="px-3 py-2.5">
+                  {row.sourceUrl ? (
+                    <a href={row.sourceUrl} target="_blank" rel="noopener noreferrer" className="block max-w-[220px] truncate text-xs text-orange-700 hover:underline" title={row.sourceUrl}>
+                      {row.sourceUrl}
+                    </a>
+                  ) : <span className="text-xs text-gray-400">—</span>}
+                </td>
+                <td className="px-3 py-2.5 font-mono text-xs text-gray-600 whitespace-nowrap">
+                  {row.lastVerifiedAt ? new Date(row.lastVerifiedAt).toISOString().slice(0, 10) : '—'}
+                </td>
+                <td className="px-3 py-2.5"><StatusBadge status={row.verificationStatus} label={t(`intelligence.${row.verificationStatus}`)} /></td>
+              </tr>
+            ))}
+            {page.rows.length === 0 && (
+              <tr><td colSpan={7} className="px-3 py-10 text-center text-sm text-gray-500">{t('intelligence.empty')}</td></tr>
+            )}
+          </tbody>
+        </table>
       </div>
-
-      {page.rows.length === 0 && (
-        <p className="text-sm text-gray-500 py-8 text-center">{t('intelligence.empty')}</p>
-      )}
 
       <Pagination
         basePath={basePath}
