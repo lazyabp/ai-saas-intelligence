@@ -1,0 +1,35 @@
+<!-- SYNTHETIC TEST FIXTURE - NOT REAL PROVIDER PRICING -->
+<!doctype html>
+<html lang="en">
+<head><title>Synthetic Anthropic Pricing Fixture</title></head>
+<body>
+<h1>Synthetic API Pricing Fixture</h1>
+<table id="anthropic-pricing" data-unit="per 1M tokens" data-conditions="region=us-east">
+  <thead>
+    <tr>
+      <th>Model</th>
+      <th data-rate-type="input_tokens">Input</th>
+      <th data-rate-type="output_tokens">Output</th>
+      <th data-rate-type="cache_write_tokens">Cache Write</th>
+      <th data-rate-type="cached_input_tokens">Cache Read</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr data-model="fixture-anthropic-alpha" data-conditions="context_length_band=0-128k">
+      <td>Fixture Claude-like Alpha</td>
+      <td>$0.000333</td>
+      <td>$0.000444</td>
+      <td>$0.000555</td>
+      <td>$0.000066</td>
+    </tr>
+    <tr data-model="fixture-anthropic-beta" data-conditions="service_tier=priority">
+      <td>Fixture Beta</td>
+      <td>$0.000777</td>
+      <td>$0.000888</td>
+      <td>$0.000999</td>
+      <td>$0.000111</td>
+    </tr>
+  </tbody>
+</table>
+</body>
+</html>

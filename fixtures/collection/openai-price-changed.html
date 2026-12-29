@@ -1,0 +1,28 @@
+<!-- SYNTHETIC TEST FIXTURE - NOT REAL PROVIDER PRICING -->
+<!doctype html>
+<html lang="en">
+<head><title>Synthetic OpenAI Pricing Fixture</title></head>
+<body>
+<h1>Synthetic API Pricing Fixture</h1>
+<table>
+  <thead><tr><th>Model</th><th>Input</th><th>Output</th><th>Cached Input</th></tr></thead>
+  <tbody>
+    <tr data-model="fixture-openai-alpha" data-conditions="region=us-east">
+      <td>Fixture Alpha</td>
+      <td data-rate-type="input_tokens" data-price="$0.000199 / 1M tokens">Input</td>
+      <td data-rate-type="output_tokens" data-price="$0.000222 / 1M tokens">Output</td>
+      <td data-rate-type="cached_input_tokens" data-price="$0.000033 / 1M tokens">Cached Input</td>
+    </tr>
+    <tr data-model="fixture-openai-beta" data-conditions="region=eu-west,batch_mode=true">
+      <td>Fixture Beta</td>
+      <td data-rate-type="input_tokens" data-price="$0.000055 / 1M tokens">Batch Input</td>
+      <td data-rate-type="output_tokens" data-price="$0.000077 / 1M tokens">Batch Output</td>
+    </tr>
+    <tr data-model="fixture-openai-invalid">
+      <td>Fixture Invalid</td>
+      <td data-rate-type="input_tokens" data-price="not-a-price">Malformed</td>
+    </tr>
+  </tbody>
+</table>
+</body>
+</html>

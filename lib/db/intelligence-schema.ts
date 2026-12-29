@@ -186,7 +186,18 @@ export const aiCollectionRuns = pgTable(
       t.supplierId,
       t.startedAt
     ),
-    index('ai_collection_runs_status_idx').on(t.status)
+    index('ai_collection_runs_status_idx').on(t.status),
+    uniqueIndex('ai_collection_runs_active_unique')
+      .on(t.supplierId, t.sourceId)
+      .where(sql`status = 'running'`),
+    check(
+      'ai_collection_runs_status_check',
+      sql`status IN ('running', 'completed', 'failed', 'skipped')`
+    ),
+    check(
+      'ai_collection_runs_trigger_check',
+      sql`trigger_type IN ('manual', 'scheduled', 'api', 'test')`
+    )
   ]
 );
 
@@ -228,7 +239,11 @@ export const aiPriceSnapshots = pgTable(
       t.fetchedAt
     ),
     index('ai_price_snapshots_hash_idx').on(t.contentHash),
-    check('ai_price_snapshots_byte_size_check', sql`byte_size >= 0`)
+    check('ai_price_snapshots_byte_size_check', sql`byte_size >= 0`),
+    check(
+      'ai_price_snapshots_parse_status_check',
+      sql`parse_status IN ('pending', 'parsed', 'failed', 'skipped')`
+    )
   ]
 );
 
@@ -432,7 +447,18 @@ export const aiChangeCandidates = pgTable(
       t.supplierId,
       t.status
     ),
-    index('ai_change_candidates_model_idx').on(t.modelId)
+    index('ai_change_candidates_model_idx').on(t.modelId),
+    uniqueIndex('ai_change_candidates_pending_hash_unique')
+      .on(t.sourceId, t.candidateHash)
+      .where(sql`status = 'pending'`),
+    check(
+      'ai_change_candidates_status_check',
+      sql`status IN ('pending', 'approved', 'rejected')`
+    ),
+    check(
+      'ai_change_candidates_change_type_check',
+      sql`change_type IN ('new', 'price_changed', 'unchanged', 'conditions_changed', 'unknown')`
+    )
   ]
 );
 
@@ -457,7 +483,8 @@ export const aiReviewLogs = pgTable(
   },
   (t) => [
     index('ai_review_logs_candidate_idx').on(t.candidateId, t.createdAt),
-    index('ai_review_logs_reviewer_idx').on(t.reviewerUserId)
+    index('ai_review_logs_reviewer_idx').on(t.reviewerUserId),
+    check('ai_review_logs_decision_check', sql`decision IN ('approved', 'rejected')`)
   ]
 );
 

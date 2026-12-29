@@ -1,0 +1,24 @@
+<!-- SYNTHETIC TEST FIXTURE - NOT REAL PROVIDER PRICING -->
+<!doctype html>
+<html lang="en">
+<head><title>Synthetic DeepSeek Pricing Fixture</title></head>
+<body>
+<h1>Synthetic API Pricing Fixture</h1>
+<table id="deepseek-pricing">
+  <thead><tr><th>Model</th><th>Input</th><th>Output</th><th>Cached Input</th></tr></thead>
+  <tbody>
+    <tr data-model="fixture-deepseek-alpha" data-conditions="cache_state=miss">
+      <td>Fixture DeepSeek Alpha</td>
+      <td data-rate="input_tokens" data-price="0.000141" data-unit="1M tokens">Input</td>
+      <td data-rate="output_tokens" data-price="0.000252" data-unit="1M tokens">Output</td>
+      <td data-rate="cached_input_tokens" data-price="0.000014" data-unit="1M tokens" data-period="off_peak">Cached Input</td>
+    </tr>
+    <tr data-model="fixture-deepseek-beta">
+      <td>Fixture DeepSeek Beta</td>
+      <td data-rate="input_tokens" data-price="0.000161" data-unit="1M tokens">Input</td>
+      <td data-rate="output_tokens" data-price="0.000262" data-unit="1M tokens">Output</td>
+    </tr>
+  </tbody>
+</table>
+</body>
+</html>

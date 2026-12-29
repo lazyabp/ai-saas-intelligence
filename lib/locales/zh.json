@@ -34,7 +34,9 @@
     "providers": "供应商",
     "models": "模型",
     "prices": "价格",
-    "sources": "来源"
+    "sources": "来源",
+    "monitoring": "监控",
+    "reviews": "审核队列"
   },
 
   "auth": {

@@ -34,7 +34,9 @@
     "providers": "Providers",
     "models": "Models",
     "prices": "Prices",
-    "sources": "Sources"
+    "sources": "Sources",
+    "monitoring": "Monitoring",
+    "reviews": "Review Queue"
   },
 
   "auth": {

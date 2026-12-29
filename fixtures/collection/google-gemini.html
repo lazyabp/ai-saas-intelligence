@@ -1,0 +1,32 @@
+<!-- SYNTHETIC TEST FIXTURE - NOT REAL PROVIDER PRICING -->
+<!doctype html>
+<html lang="en">
+<head><title>Synthetic Gemini Pricing Fixture</title></head>
+<body>
+<h1>Synthetic API Pricing Fixture</h1>
+<script id="gemini-pricing-data" type="application/json">
+{
+  "models": [
+    {
+      "modelId": "fixture-gemini-alpha",
+      "displayName": "Fixture Gemini Alpha",
+      "conditions": ["region=global"],
+      "prices": [
+        { "rateType": "input_tokens", "amount": "0.000121", "currency": "USD", "billingUnit": "token", "unitQuantity": "1000000", "unitLabel": "per 1M tokens" },
+        { "rateType": "output_tokens", "amount": "0.000242", "currency": "USD", "billingUnit": "token", "unitQuantity": "1000000", "unitLabel": "per 1M tokens" },
+        { "rateType": "cached_input_tokens", "amount": "0.000022", "currency": "USD", "billingUnit": "token", "unitQuantity": "1000000", "conditions": ["batch_mode=true"] }
+      ]
+    },
+    {
+      "modelId": "fixture-gemini-beta",
+      "displayName": "Fixture Gemini Beta",
+      "prices": [
+        { "rateType": "input_tokens", "amount": "0.000313", "currency": "USD", "billingUnit": "token", "unitQuantity": "1000000", "unitLabel": "per 1M tokens", "conditions": ["context_length_band=over-200k"] },
+        { "rateType": "output_tokens", "amount": "0.000414", "currency": "USD", "billingUnit": "token", "unitQuantity": "1000000", "unitLabel": "per 1M tokens", "conditions": ["context_length_band=over-200k"] }
+      ]
+    }
+  ]
+}
+</script>
+</body>
+</html>
