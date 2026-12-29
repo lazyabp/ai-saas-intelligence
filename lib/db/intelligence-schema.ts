@@ -37,7 +37,7 @@ export const aiSuppliers = pgTable(
       .default(sql`'[]'::jsonb`),
     verificationStatus: varchar('verification_status', { length: 24 })
       .notNull()
-      .default('unverified'),
+      .default('draft'),
     lastVerifiedAt: timestamp('last_verified_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
@@ -52,6 +52,10 @@ export const aiSuppliers = pgTable(
     index('ai_suppliers_verification_idx').on(
       t.verificationStatus,
       t.lastVerifiedAt
+    ),
+    check(
+      'ai_suppliers_verification_status_check',
+      sql`verification_status IN ('draft', 'pending_verification', 'verified', 'deprecated')`
     )
   ]
 );
@@ -82,7 +86,7 @@ export const aiModels = pgTable(
     sourceUrl: text('source_url'),
     verificationStatus: varchar('verification_status', { length: 24 })
       .notNull()
-      .default('unverified'),
+      .default('draft'),
     lastVerifiedAt: timestamp('last_verified_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
@@ -99,7 +103,11 @@ export const aiModels = pgTable(
       t.modelStatus,
       t.verificationStatus
     ),
-    check('ai_models_context_window_check', sql`context_window IS NULL OR context_window > 0`)
+    check('ai_models_context_window_check', sql`context_window IS NULL OR context_window > 0`),
+    check(
+      'ai_models_verification_status_check',
+      sql`verification_status IN ('draft', 'pending_verification', 'verified', 'deprecated')`
+    )
   ]
 );
 

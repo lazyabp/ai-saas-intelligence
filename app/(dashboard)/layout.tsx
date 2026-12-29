@@ -14,7 +14,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { signOut } from '@/app/(login)/actions';
 import { useRouter } from 'next/navigation';
-import { User } from '@/lib/db/schema';
+import type { PublicUser } from '@/lib/db/schema';
 import useSWR, { mutate } from 'swr';
 import { useI18n } from '@/components/locale-provider';
 import { LocaleSwitcher } from '@/components/locale-switcher';
@@ -25,7 +25,7 @@ const fetcher = (url: string) => fetch(url).then((res) => res.json());
 function UserMenu() {
   const { t, localizedHref } = useI18n();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const { data: user } = useSWR<User>('/api/user', fetcher);
+  const { data: user } = useSWR<PublicUser>('/api/user', fetcher);
   const router = useRouter();
 
   async function handleSignOut() {
@@ -94,7 +94,7 @@ function UserMenu() {
 }
 
 function Header() {
-  const { localizedHref } = useI18n();
+  const { localizedHref, t } = useI18n();
   const { data: settings } = useSWR<AppSettings>(
     '/api/site-settings',
     fetcher
@@ -108,6 +108,12 @@ function Header() {
           <span className="ml-2 text-xl font-semibold text-gray-900">{siteName}</span>
         </Link>
         <div className="flex items-center space-x-4">
+          <Link href={localizedHref('/providers')} className="hidden sm:inline text-sm font-medium text-gray-700 hover:text-gray-900">
+            {t('adminNav.providers')}
+          </Link>
+          <Link href={localizedHref('/models')} className="hidden sm:inline text-sm font-medium text-gray-700 hover:text-gray-900">
+            {t('adminNav.models')}
+          </Link>
           <ThemeToggle />
           <LocaleSwitcher />
           <Suspense fallback={<div className="h-9" />}>

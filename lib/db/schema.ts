@@ -156,6 +156,11 @@ export const activityLogsRelations = relations(activityLogs, ({ one }) => ({
 
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
+// Allowlisted fields safe to serialize to browser clients (never passwordHash / oauthId / oauthProvider / deletedAt).
+export type PublicUser = Pick<
+  User,
+  'id' | 'name' | 'email' | 'role' | 'platformRole' | 'createdAt' | 'updatedAt'
+>;
 export type Team = typeof teams.$inferSelect;
 export type NewTeam = typeof teams.$inferInsert;
 export type TeamMember = typeof teamMembers.$inferSelect;

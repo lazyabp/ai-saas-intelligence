@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Activity, Building2, CreditCard, Layers, LayoutDashboard, Settings, Users } from 'lucide-react';
+import { Activity, Building2, CreditCard, Database, Layers, LayoutDashboard, Settings, Users, Box } from 'lucide-react';
 import { t } from '@/lib/i18n';
 
 const navItems = [
@@ -11,7 +11,10 @@ const navItems = [
   { href: '/admin/orders', icon: CreditCard, label: t('adminNav.orders') },
   { href: '/admin/users', icon: Users, label: t('adminNav.users') },
   { href: '/admin/teams', icon: Building2, label: t('adminNav.teams') },
-  { href: '/admin/settings', icon: Settings, label: t('adminNav.settings') }
+  { href: '/admin/settings', icon: Settings, label: t('adminNav.settings') },
+  { href: '/admin/providers', icon: Database, label: t('adminNav.providers') },
+  { href: '/admin/models', icon: Box, label: t('adminNav.models') },
+  { href: '/admin/sources', icon: Activity, label: t('adminNav.sources') }
 ];
 
 function isActive(currentPath: string, href: string) {

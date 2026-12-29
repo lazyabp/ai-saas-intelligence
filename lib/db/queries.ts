@@ -11,8 +11,9 @@ import {
 } from './schema';
 import { cookies } from 'next/headers';
 import { verifyToken } from '@/lib/auth/session';
+import type { PublicUser } from './schema';
 
-export async function getUser() {
+async function getSessionUserId(): Promise<number | null> {
   const sessionCookie = (await cookies()).get('session');
   if (!sessionCookie || !sessionCookie.value) {
     return null;
@@ -31,10 +32,21 @@ export async function getUser() {
     return null;
   }
 
+  return sessionData.user.id;
+}
+
+// Server-side only: returns the full row (including passwordHash / oauthId).
+// Never serialize this directly into an API response or RSC/SWR fallback.
+export async function getUser() {
+  const userId = await getSessionUserId();
+  if (userId === null) {
+    return null;
+  }
+
   const user = await db
     .select()
     .from(users)
-    .where(and(eq(users.id, sessionData.user.id), isNull(users.deletedAt)))
+    .where(and(eq(users.id, userId), isNull(users.deletedAt)))
     .limit(1);
 
   if (user.length === 0) {
@@ -42,6 +54,32 @@ export async function getUser() {
   }
 
   return user[0];
+}
+
+// DB-level column allowlist for client-facing /api/user and RootLayout SWR fallback.
+const publicUserColumns = {
+  id: users.id,
+  name: users.name,
+  email: users.email,
+  role: users.role,
+  platformRole: users.platformRole,
+  createdAt: users.createdAt,
+  updatedAt: users.updatedAt
+};
+
+export async function getPublicUser(): Promise<PublicUser | null> {
+  const userId = await getSessionUserId();
+  if (userId === null) {
+    return null;
+  }
+
+  const [user] = await db
+    .select(publicUserColumns)
+    .from(users)
+    .where(and(eq(users.id, userId), isNull(users.deletedAt)))
+    .limit(1);
+
+  return user ?? null;
 }
 
 export async function getTeamByStripeCustomerId(customerId: string) {

@@ -1,7 +1,7 @@
 import './globals.css';
 import type { Viewport } from 'next';
 import localFont from 'next/font/local';
-import { getUser, getTeamForUser } from '@/lib/db/queries';
+import { getPublicUser, getTeamForUser } from '@/lib/db/queries';
 import { getAppSettings, DEFAULT_SETTINGS } from '@/lib/settings';
 import { SWRConfig } from 'swr';
 import type { AppSettings } from '@/lib/settings';
@@ -88,7 +88,7 @@ export default async function RootLayout({
         <SWRConfig
           value={{
             fallback: {
-              '/api/user': getUser(),
+              '/api/user': getPublicUser(),
               '/api/team': getTeamForUser(),
               '/api/site-settings': getAppSettings()
             }
