@@ -116,8 +116,7 @@ export default async function HomePage() {
           <h1>{t('publicHome.title')}</h1>
           <p>{t('publicHome.subtitle')}</p>
           <div className="hero-actions">
-            <Link className="btn-primary" href={lp('/compare')}>{t('pricingIntel.compare')} <ArrowRight size={15} /></Link>
-            <Link className="btn-secondary" href={lp('/calculator')}><Calculator size={15} />{t('pricingIntel.calculate')}</Link>
+            <Link className="btn-primary" href={lp('/calculator')}><Calculator size={15} />{t('pricingIntel.calculate')}</Link>
           </div>
           <div className="hero-proof">
             <span><Check size={13} />{t('publicAbout.data1')}</span>
@@ -171,7 +170,13 @@ export default async function HomePage() {
         action={<TextLink href="/models" locale={locale}>{t('workbench.browseAllModels')}</TextLink>}
       />
       <div className="panel model-panel">
-        <WorkbenchPriceTable rows={priceRows.slice(0, 8)} locale={locale} labels={priceTableLabels(t)} />
+        <WorkbenchPriceTable
+          rows={priceRows.slice(0, 8)}
+          locale={locale}
+          sourceToModelDetail
+          modelDetailLabel={t('workbench.modelDetail')}
+          labels={priceTableLabels(t)}
+        />
       </div>
 
       <div className="split-section">

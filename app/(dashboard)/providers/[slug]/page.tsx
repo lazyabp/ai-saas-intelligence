@@ -54,7 +54,7 @@ export default async function ProviderDetailPage({ params }: Ctx) {
 
       <div className="detail-summary">
         <div><span>{t('intelligence.models')}</span><b>{supplier.models.length}</b></div>
-        <div><span>{t('intelligence.modalities')}</span><b>{modalities.join(' · ') || '—'}</b></div>
+        <div><span>{t('workbench.modalities')}</span><b>{modalities.join(' · ') || '—'}</b></div>
         <div><span>{t('intelligence.status')}</span><b><span className="verify"><span className="verify-dot" />{t(`intelligence.${supplier.verificationStatus}`)}</span></b></div>
         <div><span>{t('pricingIntel.verifiedAt')}</span><b className="mono">{supplier.lastVerifiedAt ? new Date(supplier.lastVerifiedAt).toISOString().slice(0, 10) : '—'}</b></div>
       </div>
@@ -81,6 +81,10 @@ export default async function ProviderDetailPage({ params }: Ctx) {
       <div className="panel model-panel">
         <ModelTable
           locale={locale}
+          hideSource
+          hideProvider
+          compareAction
+          compareLabel={t('workbench.addToCompare')}
           items={supplier.models.map((m) => ({
             slug: m.slug,
             name: m.modelName,
@@ -97,7 +101,7 @@ export default async function ProviderDetailPage({ params }: Ctx) {
 
       <SectionHead kicker={t('workbench.rateStructure')} title={`${t('publicHome.latestPrices')} (${priceRows.length})`} />
       <div className="panel model-panel">
-        <WorkbenchPriceTable rows={priceRows} locale={locale} labels={priceTableLabels(t)} />
+        <WorkbenchPriceTable rows={priceRows} locale={locale} hideSource labels={priceTableLabels(t)} />
       </div>
       {priceRows.length === 0 && <p className="footnote"><Layers3 size={13} /> {t('publicChanges.empty')}</p>}
     </>

@@ -1,14 +1,15 @@
 import type { Metadata } from 'next';
 import { getServerLocale, getServerT } from '@/lib/i18n-server';
 import { localizedPath } from '@/lib/i18n';
-import { count } from 'drizzle-orm';
+import { count, eq } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
-import { aiModels } from '@/lib/db/intelligence-schema';
+import { aiModels, aiSuppliers } from '@/lib/db/intelligence-schema';
 import { listSuppliers } from '@/lib/intelligence/queries';
 import { searchParamsToRecord } from '@/lib/intelligence/http';
 import { supplierQuerySchema, PUBLIC_VERIFICATION_STATUSES } from '@/lib/intelligence/validation';
 import { ChevronDown, Filter, Layers3, Search, SlidersHorizontal } from 'lucide-react';
-import { CountPill, Note, PageTitle, ProviderCards, WorkbenchPagination } from '@/components/ui-workbench/primitives';
+import { CountPill, Note, PageTitle } from '@/components/ui-workbench/primitives';
+import { ProviderInfiniteList } from '@/components/ui-workbench/provider-infinite-list';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getServerT();
@@ -30,12 +31,16 @@ export default async function ProvidersPage({
   const locale = await getServerLocale();
   const raw = searchParamsToRecord(await searchParams);
   const parsed = supplierQuerySchema.safeParse(raw);
-  const q = parsed.success ? parsed.data : supplierQuerySchema.parse({});
+  const q = { ...(parsed.success ? parsed.data : supplierQuerySchema.parse({})), pageSize: 20 };
   const [page, modelCountRows] = await Promise.all([
     listSuppliers(q, { publicOnly: true }),
-    db.select({ supplierId: aiModels.supplierId, c: count() }).from(aiModels).groupBy(aiModels.supplierId)
+    db
+      .select({ slug: aiSuppliers.slug, c: count() })
+      .from(aiModels)
+      .innerJoin(aiSuppliers, eq(aiSuppliers.id, aiModels.supplierId))
+      .groupBy(aiSuppliers.slug)
   ]);
-  const modelCounts = new Map(modelCountRows.map((r) => [r.supplierId, Number(r.c)]));
+  const modelCounts = Object.fromEntries(modelCountRows.map((r) => [r.slug, Number(r.c)]));
   const basePath = localizedPath('/providers', locale);
 
   return (
@@ -84,31 +89,29 @@ export default async function ProvidersPage({
 
       <div className="listing-intro">
         <span>{t('intelligence.providers')}</span>
-        <span>{t('intelligence.modalities')} / {t('intelligence.models')}</span>
+        <span>{t('workbench.modalities')} / {t('intelligence.models')}</span>
         <span>{t('pricingIntel.verifiedAt')}</span>
       </div>
 
-      <ProviderCards
+      <ProviderInfiniteList
+        key={JSON.stringify(raw)}
         locale={locale}
-        verifiedLabel={t('intelligence.verified')}
-        items={page.rows.map((p) => ({
+        initialItems={page.rows.map((p) => ({
           slug: p.slug,
           name: p.name,
           initials: p.name.slice(0, 2).toUpperCase(),
           category: p.providerCategory ?? '—',
-          modalities: Array.isArray(p.supportedModalities) ? p.supportedModalities : [],
-          modelCount: modelCounts.get(p.id) ?? 0,
+          modalities: Array.isArray(p.supportedModalities) ? p.supportedModalities.map(String) : [],
+          modelCount: modelCounts[p.slug] ?? 0,
           source: p.pricingUrl
         }))}
-      />
-
-      <WorkbenchPagination
-        basePath={basePath}
-        query={raw}
-        page={page.page}
+        total={page.total}
         totalPages={page.totalPages}
-        prevLabel={t('pagination.prev')}
-        nextLabel={t('pagination.next')}
+        pageSize={page.pageSize}
+        query={Object.fromEntries(
+          Object.entries(raw).filter(([k, v]) => k !== 'page' && k !== 'pageSize' && typeof v === 'string')
+        )}
+        modelCounts={modelCounts}
       />
       <p className="footnote">{t('publicHome.priceTableNote')}</p>
     </>

@@ -185,13 +185,15 @@ export type ModelTableItem = {
   sourceUrl?: string | null;
 };
 
-export function ModelTable({ items, locale = 'en', compact = false, emptyLabel, compareAction = false, compareLabel }: {
+export function ModelTable({ items, locale = 'en', compact = false, emptyLabel, compareAction = false, compareLabel, hideSource = false, hideProvider = false }: {
   items: ModelTableItem[];
   locale?: Locale;
   compact?: boolean;
   emptyLabel?: string;
   compareAction?: boolean;
   compareLabel?: string;
+  hideSource?: boolean;
+  hideProvider?: boolean;
 }) {
   return (
     <div className="table-wrap">
@@ -199,10 +201,10 @@ export function ModelTable({ items, locale = 'en', compact = false, emptyLabel, 
         <thead>
           <tr>
             <th>Model</th>
-            <th>Provider</th>
+            {!hideProvider && <th>Provider</th>}
             <th>Input</th>
             <th>Output</th>
-            {!compact && <><th>Context</th><th>Verified</th><th>Source</th></>}
+            {!compact && <><th>Context</th><th>Verified</th>{!hideSource && <th>Source</th>}</>}
             {compareAction && <th>{compareLabel ?? 'Compare'}</th>}
           </tr>
         </thead>
@@ -215,11 +217,13 @@ export function ModelTable({ items, locale = 'en', compact = false, emptyLabel, 
                   <span><strong>{m.name}</strong><small className="model-id">{m.modelId}</small></span>
                 </Link>
               </td>
-              <td>
-                <Link href={localizedPath(`/providers/${m.providerSlug}`, locale)} className="text-link">
-                  {m.providerName}
-                </Link>
-              </td>
+              {!hideProvider && (
+                <td>
+                  <Link href={localizedPath(`/providers/${m.providerSlug}`, locale)} className="text-link">
+                    {m.providerName}
+                  </Link>
+                </td>
+              )}
               <td className="mono">
                 {m.input ? `${m.currency ?? ''} ${m.input}` : '—'}{m.unit ? <small> / {m.unit}</small> : null}
               </td>
@@ -230,13 +234,15 @@ export function ModelTable({ items, locale = 'en', compact = false, emptyLabel, 
                 <>
                   <td className="mono">{m.contextWindow ? m.contextWindow.toLocaleString('en-US') : '—'}</td>
                   <td className="mono">{m.verifiedAt ?? '—'}</td>
-                  <td>
-                    {m.sourceUrl ? (
-                      <a className="source-link" href={m.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={`Official source for ${m.name}`}>
-                        <ExternalLink size={14} />
-                      </a>
-                    ) : '—'}
-                  </td>
+                  {!hideSource && (
+                    <td>
+                      {m.sourceUrl ? (
+                        <a className="source-link" href={m.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={`Official source for ${m.name}`}>
+                          <ExternalLink size={14} />
+                        </a>
+                      ) : '—'}
+                    </td>
+                  )}
                 </>
               )}
               {compareAction && (
@@ -372,7 +378,11 @@ export function ChangeList({ items, compact = false, locale = 'en' }: {
             <span>{c.previous ?? '—'} <ArrowRight size={11} /> {c.current ?? '—'}</span>
             <small>{c.delta ? `Δ ${c.delta}` : 'new rate'}</small>
           </div>
-          {c.sourceUrl ? (
+          {c.modelSlug ? (
+            <Link className="source-link" href={localizedPath(`/models/${c.modelSlug}`, locale)} title="Model detail" aria-label={`Model detail: ${c.modelName}`}>
+              <ArrowRight size={14} />
+            </Link>
+          ) : c.sourceUrl ? (
             <a className="source-link" href={c.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={`Official source for ${c.modelName}`}>
               <ExternalLink size={14} />
             </a>
@@ -433,9 +443,12 @@ export function InfoHero({ title, body, tag }: { title: string; body: string; ta
   );
 }
 
-export function WorkbenchPriceTable({ rows, locale = 'en', labels }: {
+export function WorkbenchPriceTable({ rows, locale = 'en', labels, hideSource = false, sourceToModelDetail = false, modelDetailLabel = 'Model detail' }: {
   rows: import('@/components/public/price-table').PriceTableRow[];
   locale?: Locale;
+  hideSource?: boolean;
+  sourceToModelDetail?: boolean;
+  modelDetailLabel?: string;
   labels: {
     model: string;
     rateType: string;
@@ -456,8 +469,8 @@ export function WorkbenchPriceTable({ rows, locale = 'en', labels }: {
             <th>{labels.rateType}</th>
             <th>{labels.rate}</th>
             <th>{labels.conditions}</th>
-            <th>{labels.source}</th>
             <th>{labels.verified}</th>
+            <th>{modelDetailLabel}</th>
           </tr>
         </thead>
         <tbody>
@@ -488,12 +501,12 @@ export function WorkbenchPriceTable({ rows, locale = 'en', labels }: {
                   </div>
                 )}
               </td>
-              <td>
-                <a className="source-link" href={p.sourceUrl} target="_blank" rel="noopener noreferrer" title={p.sourceUrl} aria-label={`${labels.source}: ${p.sourceUrl}`}>
-                  <ExternalLink size={14} />
-                </a>
-              </td>
               <td className="mono">{p.verifiedAt.slice(0, 10)}</td>
+              <td>
+                <Link className="source-link" href={localizedPath(`/models/${p.modelSlug}`, locale)} title={modelDetailLabel} aria-label={`${modelDetailLabel}: ${p.modelName ?? p.modelSlug}`}>
+                  <ArrowRight size={14} />
+                </Link>
+              </td>
             </tr>
           ))}
         </tbody>
