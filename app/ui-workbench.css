@@ -793,3 +793,26 @@
 .ui-workbench .calc-price-verified { font-size:12px;color:var(--muted-text);margin-left:auto;white-space:nowrap }
 .ui-workbench .calc-price-source { display:inline-grid;place-items:center;color:var(--blue);flex:none }
 .ui-workbench .calc-price-source:hover { color:var(--blue-dark) }
+
+/* About page explore cards */
+.ui-workbench .explore-panel { padding:18px 20px 20px;margin-top:13px }
+.ui-workbench .explore-head { display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:14px }
+.ui-workbench .explore-head h3 { font-size:18px;margin:0;font-weight:630;letter-spacing:-.35px }
+.ui-workbench .explore-head p { font-size:13px;color:var(--muted-text);margin:4px 0 0 }
+.ui-workbench .explore-grid { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px }
+.ui-workbench .explore-card { display:flex;align-items:flex-start;gap:11px;padding:13px 14px;border:1px solid var(--line);border-radius:6px;background:var(--background);text-decoration:none;color:var(--foreground);transition:border-color .15s,background .15s,transform .15s }
+.ui-workbench .explore-card:hover { border-color:var(--blue);background:var(--card-bg);transform:translateY(-1px) }
+.ui-workbench .explore-icon { display:grid;place-items:center;width:32px;height:32px;border-radius:6px;background:#edf1ff;color:var(--blue);flex:none }
+.ui-workbench.dark .explore-icon { background:rgba(66,108,245,.2) }
+.ui-workbench .explore-card-body { min-width:0;flex:1 }
+.ui-workbench .explore-card-body strong { display:block;font-size:15px;font-weight:620;line-height:1.35 }
+.ui-workbench .explore-card-body small { display:block;font-size:12px;color:var(--muted-text);margin-top:3px;line-height:1.45 }
+.ui-workbench .explore-card>svg { color:var(--muted-text);flex:none;margin-top:8px;transition:color .15s,transform .15s }
+.ui-workbench .explore-card:hover>svg { color:var(--blue);transform:translateX(2px) }
+@media(max-width:1080px) {
+.ui-workbench .explore-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@media(max-width:760px) {
+.ui-workbench .explore-panel { padding:14px }
+.ui-workbench .explore-grid { grid-template-columns:1fr }
+}

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import { Activity, ArrowRight, BookOpen, Calculator, GitCompareArrows, Layers3, Table2 } from 'lucide-react';
 import { getServerLocale, getServerT } from '@/lib/i18n-server';
 import { localizedPath } from '@/lib/i18n';
 import { InfoHero, MethodList, PageTitle, TrustStrip } from '@/components/ui-workbench/primitives';
@@ -17,12 +17,12 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const EXPLORE = [
-  { href: '/providers', key: 'intelligence.providers' },
-  { href: '/models', key: 'intelligence.models' },
-  { href: '/compare', key: 'nav.compare' },
-  { href: '/calculator', key: 'nav.calculator' },
-  { href: '/changes', key: 'publicNav.changes' },
-  { href: '/methodology', key: 'publicNav.methodology' }
+  { href: '/providers', icon: Layers3, titleKey: 'workbench.providers', descKey: 'publicAbout.exploreProviders' },
+  { href: '/models', icon: Table2, titleKey: 'workbench.models', descKey: 'publicAbout.exploreModels' },
+  { href: '/compare', icon: GitCompareArrows, titleKey: 'nav.compare', descKey: 'publicAbout.exploreCompare' },
+  { href: '/calculator', icon: Calculator, titleKey: 'nav.calculator', descKey: 'publicAbout.exploreCalculator' },
+  { href: '/changes', icon: Activity, titleKey: 'publicNav.changes', descKey: 'publicAbout.exploreChanges' },
+  { href: '/methodology', icon: BookOpen, titleKey: 'publicNav.methodology', descKey: 'publicAbout.exploreMethodology' }
 ] as const;
 
 export default async function AboutPage() {
@@ -47,16 +47,29 @@ export default async function AboutPage() {
         { num: '04', title: t('workbench.aboutTitle'), body: t('publicAbout.p2') },
         { num: '05', title: t('workbench.estimateNote'), body: t('publicAbout.p3') }
       ]} />
-      <div className="panel" style={{ marginTop: 13 }}>
-        <div className="panel-heading"><div><span className="section-kicker">{t('publicAbout.exploreTitle')}</span><h3>{t('publicAbout.exploreTitle')}</h3></div></div>
-        <div className="pricing-fields">
-          {EXPLORE.map((item) => (
-            <Link key={item.href} href={lp(item.href)} className="text-link">
-              {t(item.key)} <ArrowRight size={14} />
-            </Link>
-          ))}
+      <section className="panel explore-panel">
+        <div className="explore-head">
+          <div>
+            <h3>{t('publicAbout.exploreTitle')}</h3>
+            <p>{t('publicAbout.exploreHint')}</p>
+          </div>
         </div>
-      </div>
+        <div className="explore-grid">
+          {EXPLORE.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link key={item.href} href={lp(item.href)} className="explore-card">
+                <span className="explore-icon"><Icon size={17} /></span>
+                <span className="explore-card-body">
+                  <strong>{t(item.titleKey)}</strong>
+                  <small>{t(item.descKey)}</small>
+                </span>
+                <ArrowRight size={15} />
+              </Link>
+            );
+          })}
+        </div>
+      </section>
       <TrustStrip
         locale={locale}
         title={t('workbench.trustTitle')}

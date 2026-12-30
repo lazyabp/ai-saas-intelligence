@@ -681,7 +681,14 @@
     "data1": "No invented provider names, model IDs, prices or official URLs.",
     "data2": "Every price traces to an official source and verification time.",
     "data3": "Historical prices are immutable and separately queryable.",
-    "exploreTitle": "Explore the data"
+    "exploreTitle": "Explore the data",
+    "exploreHint": "Jump directly to the datasets and tools behind the platform.",
+    "exploreProviders": "Browse verified API providers and their official sources.",
+    "exploreModels": "Search published model rates, conditions and verification times.",
+    "exploreCompare": "See how side-by-side model comparison works.",
+    "exploreCalculator": "Estimate exact decimal costs for your workload.",
+    "exploreChanges": "Track published price versions and exact deltas.",
+    "exploreMethodology": "How prices are collected, verified and published."
   },
   "workbench": {
     "overview": "Overview",

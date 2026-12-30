@@ -681,7 +681,14 @@
     "data1": "不虚构供应商名称、模型 ID、价格或官方 URL。",
     "data2": "每条价格均可追溯至官方来源和核实时间。",
     "data3": "历史价格不可覆盖，可独立查询。",
-    "exploreTitle": "浏览数据"
+    "exploreTitle": "浏览数据",
+    "exploreHint": "直达平台背后的各类数据目录与工具。",
+    "exploreProviders": "浏览已核实的服务商及其官方来源。",
+    "exploreModels": "检索已发布模型费率、价格条件与核实时间。",
+    "exploreCompare": "了解模型并排对比的使用方式。",
+    "exploreCalculator": "按实际工作量进行精确十进制成本估算。",
+    "exploreChanges": "跟踪已发布价格版本与精确差额。",
+    "exploreMethodology": "了解价格如何采集、核实并发布。"
   },
   "workbench": {
     "overview": "总览",

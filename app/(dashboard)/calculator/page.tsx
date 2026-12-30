@@ -48,7 +48,7 @@ export default async function CalculatorPage() {
       <div className="trust-strip">
         <div className="trust-icon"><Calculator size={20} /></div>
         <div><b>{t('workbench.costTrend')}</b><p>{t('workbench.estimateNote')}</p></div>
-        <Link href={localizedPath('/compare', locale)}>{t('pricingIntel.compare')} →</Link>
+        <Link href={localizedPath('/methodology', locale)}>{t('workbench.viewMethodology')} →</Link>
       </div>
     </>
   );
