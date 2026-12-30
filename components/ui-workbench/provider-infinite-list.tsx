@@ -11,6 +11,7 @@ type ProviderRow = {
   providerCategory: string | null;
   supportedModalities: unknown;
   pricingUrl: string | null;
+  logoUrl: string | null;
 };
 
 function toCard(row: ProviderRow, modelCounts: Record<string, number>): ProviderCardItem {
@@ -21,7 +22,8 @@ function toCard(row: ProviderRow, modelCounts: Record<string, number>): Provider
     category: row.providerCategory ?? '—',
     modalities: Array.isArray(row.supportedModalities) ? row.supportedModalities.map(String) : [],
     modelCount: modelCounts[row.slug] ?? 0,
-    source: row.pricingUrl ?? ''
+    source: row.pricingUrl ?? '',
+    logoUrl: row.logoUrl
   };
 }
 

@@ -29,6 +29,7 @@ export const aiSuppliers = pgTable(
     name: varchar('name', { length: 160 }).notNull(),
     website: text('website').notNull(),
     pricingUrl: text('pricing_url').notNull(),
+    logoUrl: text('logo_url'),
     documentationUrl: text('documentation_url'),
     providerCategory: varchar('provider_category', { length: 40 }),
     supportedModalities: jsonb('supported_modalities')

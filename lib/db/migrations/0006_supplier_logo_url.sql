@@ -1,0 +1,1 @@
+ALTER TABLE "ai_suppliers" ADD COLUMN "logo_url" text;

@@ -49,6 +49,7 @@ function supplierPayload(formData: FormData) {
     name: str(formData, 'name'),
     website: str(formData, 'website'),
     pricingUrl: str(formData, 'pricingUrl'),
+    logoUrl: optionalStr(formData, 'logoUrl'),
     documentationUrl: optionalStr(formData, 'documentationUrl'),
     providerCategory: optionalStr(formData, 'providerCategory'),
     supportedModalities: splitLines(formData.get('supportedModalities')),

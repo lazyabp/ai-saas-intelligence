@@ -73,6 +73,9 @@ export default async function AdminProvidersPage({
                 <tr key={row.id}>
                   <td className="px-4 py-2 text-gray-500">{row.id}</td>
                   <td className="px-4 py-2">
+                    {row.logoUrl && (
+                      <img src={row.logoUrl} alt="" className="mr-2 inline-block h-7 w-7 rounded border border-gray-200 bg-white object-contain align-middle" />
+                    )}
                     <Link href={`/admin/providers/${row.id}`} className="text-blue-600 hover:underline">
                       {row.name}
                     </Link>

@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { priceTableLabels } from '@/components/public/price-table';
 import { Eyebrow, ModelTable, SectionHead, WorkbenchPriceTable } from '@/components/ui-workbench/primitives';
+import { ProviderLogo } from '@/components/ui-workbench/provider-logo';
 
 type Ctx = { params: Promise<{ slug: string }> };
 
@@ -41,7 +42,10 @@ export default async function ProviderDetailPage({ params }: Ctx) {
         <Link href={lp('/providers')}>{t('workbench.providers')}</Link><span>/</span><b>{supplier.name}</b>
       </div>
       <div className="provider-detail-head">
-        <div className="initial provider-detail-initial">{supplier.name.slice(0, 2).toUpperCase()}</div>
+        <div className="initial provider-detail-initial">
+          {supplier.name.slice(0, 2).toUpperCase()}
+          {supplier.logoUrl && <ProviderLogo src={supplier.logoUrl} alt={supplier.name} />}
+        </div>
         <div>
           <Eyebrow>{t('workbench.providerDetail')}</Eyebrow>
           <h1>{supplier.name}</h1>

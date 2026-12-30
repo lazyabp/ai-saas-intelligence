@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { localizedPath, type Locale } from '@/lib/i18n';
 import { CompareToggleButton } from './compare';
+import { ProviderLogo } from './provider-logo';
 
 export function Eyebrow({ children }: { children: React.ReactNode }) {
   return <div className="eyebrow"><span className="eyebrow-dot" />{children}</div>;
@@ -133,6 +134,7 @@ export type ProviderCardItem = {
   modalities: string[];
   modelCount: number;
   source: string;
+  logoUrl?: string | null;
   verified?: boolean;
 };
 
@@ -149,7 +151,10 @@ export function ProviderCards({ items, locale = 'en', verifiedLabel }: {
       {items.map((p, i) => (
         <Link href={localizedPath(`/providers/${p.slug}`, locale)} key={p.slug} className="provider-card">
           <div className="provider-card-top">
-            <div className={`initial provider-initial initial-${i % 4}`}>{p.initials}</div>
+            <div className={`initial provider-initial initial-${i % 4}`}>
+              {p.initials}
+              {p.logoUrl && <ProviderLogo src={p.logoUrl} alt={p.name} />}
+            </div>
             <span className="card-arrow"><ArrowUpRight size={15} /></span>
           </div>
           <div className="provider-card-name">

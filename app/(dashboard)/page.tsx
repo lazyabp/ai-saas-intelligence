@@ -205,7 +205,7 @@ export default async function HomePage() {
 
       <SectionHead
         kicker={t('workbench.providerCoverage')}
-        title={t('intelligence.providers')}
+        title={t('workbench.providers')}
         description={t('publicHome.priceTableNote')}
         action={<TextLink href="/providers" locale={locale}>{t('workbench.viewProviders')}</TextLink>}
       />
@@ -220,6 +220,7 @@ export default async function HomePage() {
           modalities: Array.isArray(p.supportedModalities) ? p.supportedModalities : [],
           modelCount: modelsPage.rows.filter((m) => m.supplierId === p.id).length,
           source: p.pricingUrl,
+          logoUrl: p.logoUrl,
           verified: true
         }))}
       />

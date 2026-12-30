@@ -41,6 +41,7 @@ export default async function AdminProviderDetailPage({
             <div><dt className="text-gray-500">{t('intelligence.slug')}</dt><dd className="font-mono">{supplier.slug}</dd></div>
             <div><dt className="text-gray-500">{t('intelligence.website')}</dt><dd><a href={supplier.website} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline break-all">{supplier.website}</a></dd></div>
             <div><dt className="text-gray-500">{t('intelligence.pricingUrl')}</dt><dd><a href={supplier.pricingUrl} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline break-all">{supplier.pricingUrl}</a></dd></div>
+            <div><dt className="text-gray-500">{t('intelligence.logoUrl')}</dt><dd>{supplier.logoUrl ? <img src={supplier.logoUrl} alt={supplier.name} className="h-9 w-9 rounded border border-gray-200 bg-white object-contain" /> : '—'}</dd></div>
             <div><dt className="text-gray-500">{t('intelligence.category')}</dt><dd>{supplier.providerCategory ?? '—'}</dd></div>
             <div><dt className="text-gray-500">{t('intelligence.lastVerified')}</dt><dd>{supplier.lastVerifiedAt ? new Date(supplier.lastVerifiedAt).toISOString() : '—'}</dd></div>
             <div><dt className="text-gray-500">{t('intelligence.modalities')}</dt><dd>{(supplier.supportedModalities as string[]).join(', ') || '—'}</dd></div>

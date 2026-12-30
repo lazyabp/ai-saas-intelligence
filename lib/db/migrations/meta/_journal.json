@@ -43,6 +43,13 @@
       "when": 1798533358700,
       "tag": "0005_illegal_saracen",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798625141965,
+      "tag": "0006_supplier_logo_url",
+      "breakpoints": true
     }
   ]
 }

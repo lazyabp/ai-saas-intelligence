@@ -10,6 +10,7 @@ export type SupplierDialogData = {
   slug: string;
   website: string;
   pricingUrl: string;
+  logoUrl?: string | null;
   documentationUrl: string | null;
   providerCategory: string | null;
   supportedModalities: string[] | string;

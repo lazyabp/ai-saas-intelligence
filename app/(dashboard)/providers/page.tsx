@@ -88,7 +88,7 @@ export default async function ProvidersPage({
       </form>
 
       <div className="listing-intro">
-        <span>{t('intelligence.providers')}</span>
+        <span>{t('workbench.providers')}</span>
         <span>{t('workbench.modalities')} / {t('intelligence.models')}</span>
         <span>{t('pricingIntel.verifiedAt')}</span>
       </div>
@@ -103,7 +103,8 @@ export default async function ProvidersPage({
           category: p.providerCategory ?? '—',
           modalities: Array.isArray(p.supportedModalities) ? p.supportedModalities.map(String) : [],
           modelCount: modelCounts[p.slug] ?? 0,
-          source: p.pricingUrl
+          source: p.pricingUrl,
+          logoUrl: p.logoUrl
         }))}
         total={page.total}
         totalPages={page.totalPages}

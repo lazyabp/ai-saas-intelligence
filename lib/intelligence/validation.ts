@@ -89,6 +89,17 @@ const optionalOfficialUrlSchema = z
   .optional()
   .transform((v) => (v === '' || v === undefined || v === null ? null : v));
 
+export const uploadedLogoPathSchema = z
+  .string()
+  .regex(/^\/uploads\/logos\/[a-z0-9][a-z0-9._-]*\.(?:png|jpe?g|webp|gif)$/i, 'Invalid uploaded logo path');
+
+export const logoUrlSchema = z.union([uploadedLogoPathSchema, officialUrlSchema]);
+
+const optionalLogoUrlSchema = z
+  .union([z.literal(''), z.null(), logoUrlSchema])
+  .optional()
+  .transform((v) => (v === '' || v === undefined || v === null ? null : v));
+
 const modalitiesSchema = z.array(z.string().trim().min(1).max(40)).max(20).default([]);
 const verificationStatusSchema = z.enum(VERIFICATION_STATUSES).default('draft');
 const lastVerifiedAtSchema = z.coerce.date().optional().nullable();
@@ -99,6 +110,7 @@ export const supplierInputSchema = z.object({
   name: z.string().trim().min(1).max(160),
   website: officialUrlSchema,
   pricingUrl: officialUrlSchema,
+  logoUrl: optionalLogoUrlSchema,
   documentationUrl: optionalOfficialUrlSchema,
   providerCategory: z.string().trim().max(40).optional().nullable(),
   supportedModalities: modalitiesSchema,

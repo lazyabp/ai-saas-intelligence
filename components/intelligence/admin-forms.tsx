@@ -1,6 +1,7 @@
 'use client';
 
-import { useActionState, useEffect } from 'react';
+import { useActionState, useEffect, useState } from 'react';
+import { Upload, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -52,6 +53,7 @@ export function SupplierForm({
     slug: string;
     website: string;
     pricingUrl: string;
+    logoUrl?: string | null;
     documentationUrl: string | null;
     providerCategory: string | null;
     supportedModalities: string[] | string;
@@ -61,9 +63,34 @@ export function SupplierForm({
   onSuccess?: () => void;
 }) {
   const [state, action, pending] = useActionState<State, FormData>(saveSupplierAction, {});
+  const [slug, setSlug] = useState(supplier?.slug ?? '');
+  const [logoUrl, setLogoUrl] = useState(supplier?.logoUrl ?? '');
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   useEffect(() => {
     if (state.success) onSuccess?.();
   }, [state.success, onSuccess]);
+
+  async function handleLogoFile(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setUploadError(null);
+    try {
+      const body = new FormData();
+      body.append('file', file);
+      if (slug.trim()) body.append('slug', slug.trim());
+      const res = await fetch('/api/intelligence/admin/providers/logo', { method: 'POST', body });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error?.message ?? 'Upload failed.');
+      setLogoUrl(json.data.url);
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Upload failed.');
+    } finally {
+      setUploading(false);
+      event.target.value = '';
+    }
+  }
   return (
     <form action={action} className="space-y-3">
       {supplier && <input type="hidden" name="id" value={supplier.id} />}
@@ -74,7 +101,7 @@ export function SupplierForm({
         </div>
         <div>
           <Label htmlFor="supplier-slug">{t('intelligence.slug')}</Label>
-          <Input id="supplier-slug" name="slug" defaultValue={supplier?.slug ?? ''} required className="h-9" />
+          <Input id="supplier-slug" name="slug" value={slug} onChange={(e) => setSlug(e.target.value)} required className="h-9" />
         </div>
         <div>
           <Label htmlFor="supplier-website">{t('intelligence.website')}</Label>
@@ -102,6 +129,53 @@ export function SupplierForm({
           <Label htmlFor="supplier-verified">{t('intelligence.lastVerified')}</Label>
           <Input id="supplier-verified" name="lastVerifiedAt" defaultValue={supplier?.lastVerifiedAt ? new Date(supplier.lastVerifiedAt).toISOString().slice(0, 16) : ''} placeholder="YYYY-MM-DDTHH:mm" className="h-9" />
         </div>
+      </div>
+      <div className="rounded-md border border-gray-200 bg-gray-50 p-3 space-y-2">
+        <Label htmlFor="supplier-logo-url">{t('intelligence.logoUrl')}</Label>
+        <div className="flex items-center gap-3">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-gray-200 bg-white">
+            {logoUrl ? (
+              <img src={logoUrl} alt={t('intelligence.logoPreview')} className="h-full w-full object-contain p-1" />
+            ) : (
+              <span className="text-xs text-gray-400">—</span>
+            )}
+          </div>
+          <div className="flex-1 space-y-2">
+            <Input
+              id="supplier-logo-url"
+              name="logoUrl"
+              value={logoUrl}
+              onChange={(e) => setLogoUrl(e.target.value)}
+              placeholder="https://example.com/logo.png"
+              className="h-9"
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-gray-200 bg-white px-2.5 text-xs font-medium hover:bg-gray-100">
+                <Upload size={13} />
+                {uploading ? t('intelligence.logoUploading') : t('intelligence.logoUpload')}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  className="hidden"
+                  disabled={uploading}
+                  onChange={handleLogoFile}
+                />
+              </label>
+              {logoUrl && (
+                <button
+                  type="button"
+                  onClick={() => setLogoUrl('')}
+                  className="inline-flex h-8 items-center gap-1 rounded-md border border-gray-200 bg-white px-2.5 text-xs text-gray-600 hover:bg-gray-100"
+                >
+                  <X size={13} />
+                  {t('intelligence.logoRemove')}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+        <p className="text-xs text-gray-500">{t('intelligence.logoHint')}</p>
+        {uploadError && <p className="text-xs text-red-600">{uploadError}</p>}
       </div>
       <div>
         <Label htmlFor="supplier-modalities">{t('intelligence.modalities')}</Label>
