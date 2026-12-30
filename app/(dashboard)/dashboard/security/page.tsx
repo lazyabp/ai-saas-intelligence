@@ -128,7 +128,7 @@ export default function SecurityPage() {
           <form action={deleteAction} className="space-y-4">
             <div>
               <Label htmlFor="delete-password" className="mb-2">
-                {t('security.confirmNewPassword')}
+                {t('security.currentPassword')}
               </Label>
               <Input
                 id="delete-password"

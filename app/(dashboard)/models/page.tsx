@@ -91,6 +91,8 @@ export default async function ModelsPage({
         <ModelTable
           locale={locale}
           emptyLabel={t('workbench.noModels')}
+          compareAction
+          compareLabel={t('workbench.addToCompare')}
           items={page.rows.map((m) => ({
             slug: m.slug,
             name: m.modelName,

@@ -13,6 +13,7 @@ import {
   TrendingUp
 } from 'lucide-react';
 import { localizedPath, type Locale } from '@/lib/i18n';
+import { CompareToggleButton } from './compare';
 
 export function Eyebrow({ children }: { children: React.ReactNode }) {
   return <div className="eyebrow"><span className="eyebrow-dot" />{children}</div>;
@@ -184,11 +185,13 @@ export type ModelTableItem = {
   sourceUrl?: string | null;
 };
 
-export function ModelTable({ items, locale = 'en', compact = false, emptyLabel }: {
+export function ModelTable({ items, locale = 'en', compact = false, emptyLabel, compareAction = false, compareLabel }: {
   items: ModelTableItem[];
   locale?: Locale;
   compact?: boolean;
   emptyLabel?: string;
+  compareAction?: boolean;
+  compareLabel?: string;
 }) {
   return (
     <div className="table-wrap">
@@ -200,6 +203,7 @@ export function ModelTable({ items, locale = 'en', compact = false, emptyLabel }
             <th>Input</th>
             <th>Output</th>
             {!compact && <><th>Context</th><th>Verified</th><th>Source</th></>}
+            {compareAction && <th>{compareLabel ?? 'Compare'}</th>}
           </tr>
         </thead>
         <tbody>
@@ -234,6 +238,16 @@ export function ModelTable({ items, locale = 'en', compact = false, emptyLabel }
                     ) : '—'}
                   </td>
                 </>
+              )}
+              {compareAction && (
+                <td>
+                  <CompareToggleButton item={{
+                    slug: m.slug,
+                    label: m.name,
+                    providerName: m.providerName,
+                    modelId: m.modelId
+                  }} />
+                </td>
               )}
             </tr>
           ))}
@@ -307,7 +321,9 @@ export function PriceChart({
         <path d={path('input')} fill="none" stroke={inputColor} strokeWidth={2} />
         <path d={path('output')} fill="none" stroke={outputColor} strokeWidth={2} />
         {points.map((p, i) => (
-          <text key={p.date} x={x(i)} y={height - 2} textAnchor="middle" fontSize="10" fill="var(--muted-text)">{p.date}</text>
+          <text key={`${p.date}-${i}`} x={x(i)} y={height - 2} textAnchor="middle" fontSize="10" fill="var(--muted-text)">
+            {i === 0 || p.date !== points[i - 1].date ? p.date : ''}
+          </text>
         ))}
       </svg>
     </div>

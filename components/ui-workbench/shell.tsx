@@ -9,7 +9,6 @@ import {
   ArrowRight,
   Bell,
   Calculator,
-  GitCompareArrows,
   Gauge,
   Layers3,
   LogOut,
@@ -27,6 +26,7 @@ import { LocaleSwitcher } from '@/components/locale-switcher';
 import { useTheme } from '@/components/theme-provider';
 import { signOut } from '@/app/(login)/actions';
 import type { PublicUser } from '@/lib/db/schema';
+import { CompareOverlay, CompareProvider } from './compare';
 
 const fetcher = (url: string) => fetch(url).then((res) => res.json());
 
@@ -34,7 +34,6 @@ const NAV = [
   { href: '/', icon: Gauge, key: 'overview' },
   { href: '/providers', icon: Layers3, key: 'providers' },
   { href: '/models', icon: Table2, key: 'models' },
-  { href: '/compare', icon: GitCompareArrows, key: 'compare' },
   { href: '/calculator', icon: Calculator, key: 'calculator' },
   { href: '/changes', icon: Activity, key: 'changes' }
 ] as const;
@@ -76,6 +75,7 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
+    <CompareProvider>
     <div className={`ui-workbench${dark ? ' dark' : ''}`}>
       <div className="app-frame">
         <header className="topbar">
@@ -208,6 +208,8 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
           </div>
         </footer>
       </div>
+      <CompareOverlay />
     </div>
+    </CompareProvider>
   );
 }

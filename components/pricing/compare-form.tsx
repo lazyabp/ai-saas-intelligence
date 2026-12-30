@@ -2,10 +2,17 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowDownRight, ArrowRight, GitCompareArrows, ShieldCheck } from 'lucide-react';
+import { ArrowDownRight, ArrowRight, ShieldCheck } from 'lucide-react';
 import { useI18n } from '@/components/locale-provider';
 import type { ComparisonResult } from '@/lib/pricing/domain';
-import { buildWorkloadFromForm, WorkloadFields } from './workload-fields';
+
+const DEFAULT_WORKLOAD = {
+  monthlyRequests: '10000',
+  inputTokens: '1000',
+  outputTokens: '500',
+  request: '1',
+  conditions: {}
+};
 
 export function CompareForm({
   models
@@ -30,13 +37,11 @@ export function CompareForm({
     }
     setLoading(true);
     setError(null);
-    const form = new FormData(e.currentTarget);
     try {
-      const workload = buildWorkloadFromForm(form);
       const response = await fetch('/api/intelligence/compare', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ modelSlugs, workload })
+        body: JSON.stringify({ modelSlugs, workload: DEFAULT_WORKLOAD })
       });
       const json = await response.json();
       if (!response.ok) {
@@ -69,18 +74,12 @@ export function CompareForm({
               </label>
             ))}
           </div>
-        </section>
-        <section className="panel pricing-workload">
-          <div className="panel-heading"><h3>{t('pricingIntel.assumptions')}</h3></div>
-          <WorkloadFields />
           {error && <p className="text-sm" style={{ color: 'var(--destructive)', marginTop: 10 }}>{error}</p>}
           <button type="submit" className="btn-primary" style={{ marginTop: 12 }} disabled={loading || models.length < 2}>
             {loading ? t('shared.loading') : t('pricingIntel.compare')} <ArrowRight size={14} />
           </button>
         </section>
       </form>
-
-      {!result && <div className="panel"><div className="empty-state"><GitCompareArrows size={22} /><strong>{t('pricingIntel.noResult')}</strong></div></div>}
 
       {result && (
         <div className="space-y-3">

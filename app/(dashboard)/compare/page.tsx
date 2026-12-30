@@ -3,7 +3,6 @@ import { getServerLocale, getServerT } from '@/lib/i18n-server';
 import { localizedPath } from '@/lib/i18n';
 import { listModels } from '@/lib/intelligence/queries';
 import { modelQuerySchema } from '@/lib/intelligence/validation';
-import { CompareForm } from '@/components/pricing/compare-form';
 import { CountPill, Note, PageTitle } from '@/components/ui-workbench/primitives';
 import { GitCompareArrows } from 'lucide-react';
 import Link from 'next/link';
@@ -25,10 +24,6 @@ export default async function ComparePage() {
   const modelsPage = await listModels(modelQuerySchema.parse({ pageSize: 50 }), {
     publicOnly: true
   });
-  const models = modelsPage.rows.map((m) => ({
-    slug: m.slug,
-    label: `${m.supplierName} / ${m.modelName} (${m.modelId})`
-  }));
 
   return (
     <>
@@ -37,13 +32,15 @@ export default async function ComparePage() {
         eyebrow={t('workbench.compare')}
         title={t('pricingIntel.compareTitle')}
         description={t('pricingIntel.compareSubtitle')}
-        action={<CountPill icon={GitCompareArrows}>{models.length}</CountPill>}
+        action={<CountPill icon={GitCompareArrows}>{modelsPage.total}</CountPill>}
       />
-      {models.length === 0 ? (
-        <div className="panel"><div className="empty-state"><GitCompareArrows size={22} /><strong>{t('pricingIntel.noModels')}</strong></div></div>
-      ) : (
-        <CompareForm models={models} />
-      )}
+      <div className="panel">
+        <div className="empty-state">
+          <GitCompareArrows size={22} />
+          <strong>{t('workbench.compareHint')}</strong>
+          <Link href={localizedPath('/models', locale)} className="btn-primary">{t('workbench.browseAllModels')} →</Link>
+        </div>
+      </div>
       <div className="trust-strip">
         <div className="trust-icon"><GitCompareArrows size={20} /></div>
         <div><b>{t('workbench.trustTitle')}</b><p>{t('workbench.trustBody')}</p></div>

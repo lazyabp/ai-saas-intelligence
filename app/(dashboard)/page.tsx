@@ -77,15 +77,18 @@ export default async function HomePage() {
       };
     });
 
-  const chartPoints = [...historyPage]
+  const chartPointsByDate = new Map<string, { date: string; input: number; output: number }>();
+  for (const p of [...historyPage]
     .filter((p) => p.rateType === 'input_tokens' || p.rateType === 'output_tokens')
     .sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom))
-    .slice(-8)
-    .map((p) => ({
-      date: p.effectiveFrom.slice(5, 10),
-      input: Number(p.rateType === 'input_tokens' ? p.amount : 0),
-      output: Number(p.rateType === 'output_tokens' ? p.amount : 0)
-    }));
+    .slice(-8)) {
+    const date = p.effectiveFrom.slice(5, 10);
+    const point = chartPointsByDate.get(date) ?? { date, input: 0, output: 0 };
+    if (p.rateType === 'input_tokens') point.input = Math.max(point.input, Number(p.amount));
+    if (p.rateType === 'output_tokens') point.output = Math.max(point.output, Number(p.amount));
+    chartPointsByDate.set(date, point);
+  }
+  const chartPoints = [...chartPointsByDate.values()];
 
   const visualBars = priceRows
     .filter((p) => p.rateType === 'input_tokens' || p.rateType === 'output_tokens')

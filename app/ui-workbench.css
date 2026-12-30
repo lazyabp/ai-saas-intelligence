@@ -678,3 +678,44 @@
 .ui-workbench .filter-select select { border: 0; background: transparent; color: var(--foreground); outline: none; font-size:15px; }
 .ui-workbench .source-link { color: var(--blue); font-size:15px; word-break: break-all; }
 .ui-workbench .source-link:hover { text-decoration: underline; }
+
+/* Global model comparison tray and matrix */
+.ui-workbench .compare-row-btn { display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 10px;border:1px solid var(--line);border-radius:5px;background:var(--card-bg);color:var(--foreground);font-size:13px;font-weight:520;white-space:nowrap;cursor:pointer }
+.ui-workbench .compare-row-btn:hover { border-color:var(--blue);color:var(--blue) }
+.ui-workbench .compare-row-btn.active { background:#edf1ff;border-color:var(--blue);color:var(--blue) }
+.ui-workbench .compare-tray { position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:40;display:flex;align-items:center;gap:8px;padding:11px 14px 11px 13px;border:1px solid var(--blue);border-right:0;border-radius:8px 0 0 8px;background:var(--blue);color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(24,48,110,.22);cursor:pointer }
+.ui-workbench .compare-tray:hover { filter:brightness(1.06) }
+.ui-workbench .compare-tray.hidden { display:none }
+.ui-workbench .compare-tray b { min-width:20px;height:20px;padding:0 5px;display:inline-grid;place-items:center;border-radius:10px;background:rgba(255,255,255,.22);font-size:12px }
+.ui-workbench .compare-backdrop { position:fixed;inset:0;z-index:60;background:rgba(15,23,42,.42);display:flex;justify-content:flex-end }
+.ui-workbench .compare-drawer { width:min(940px,95vw);height:100%;background:var(--background);display:flex;flex-direction:column;box-shadow:-12px 0 32px rgba(15,23,42,.14);overflow:hidden }
+.ui-workbench .compare-drawer-head { display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 22px;border-bottom:1px solid var(--line);background:var(--card-bg) }
+.ui-workbench .compare-drawer-head h2 { font-size:20px;line-height:1.3;margin:3px 0 0 }
+.ui-workbench .compare-drawer-head h2 span { color:var(--muted-text);font-weight:500 }
+.ui-workbench .compare-drawer-actions { display:flex;align-items:center;gap:8px }
+.ui-workbench .compare-chips { display:flex;flex-wrap:wrap;gap:7px;padding:12px 22px;border-bottom:1px solid var(--line);background:var(--card-bg) }
+.ui-workbench .compare-chip { display:inline-flex;align-items:center;gap:6px;max-width:260px;padding:4px 8px;border:1px solid var(--line);border-radius:5px;background:var(--surface);font-size:12px }
+.ui-workbench .compare-chip span { overflow:hidden;text-overflow:ellipsis;white-space:nowrap }
+.ui-workbench .compare-chip button { display:inline-grid;place-items:center;border:0;background:transparent;color:var(--muted-text);cursor:pointer;padding:0 }
+.ui-workbench .compare-chip button:hover { color:var(--foreground) }
+.ui-workbench .compare-drawer-body { flex:1;overflow:auto;padding:18px 22px 28px }
+.ui-workbench .compare-issues { margin:0 0 12px;padding:10px 12px;border:1px solid #f2d9a8;border-radius:5px;background:#fffaf0;color:#8a5a00;font-size:13px;line-height:1.6 }
+.ui-workbench .compare-matrix-wrap { overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--card-bg) }
+.ui-workbench .compare-matrix { width:100%;border-collapse:collapse;table-layout:fixed;min-width:520px;font-size:14px }
+.ui-workbench .compare-matrix th, .ui-workbench .compare-matrix td { border-bottom:1px solid var(--line);border-right:0;padding:13px 16px;text-align:center;vertical-align:middle;word-break:break-word }
+.ui-workbench .compare-matrix thead th { background:var(--card-bg);font-size:14px;font-weight:620;color:var(--foreground) }
+.ui-workbench .compare-matrix thead th:first-child { text-align:left;color:var(--muted-text);font-weight:560 }
+.ui-workbench .compare-matrix thead th a { color:var(--blue);text-decoration:none }
+.ui-workbench .compare-matrix thead th a:hover { text-decoration:underline }
+.ui-workbench .compare-matrix tbody th { text-align:left;font-weight:520;color:var(--muted-text) }
+.ui-workbench .compare-matrix tbody td { color:var(--foreground);font-weight:540 }
+.ui-workbench .compare-matrix tbody tr:nth-child(even) { background:#faf8f9 }
+.ui-workbench .compare-matrix tbody tr:last-child>th, .ui-workbench .compare-matrix tbody tr:last-child>td { border-bottom:0 }
+.ui-workbench.dark .compare-matrix tbody tr:nth-child(even) { background:rgba(255,255,255,.03) }
+.ui-workbench.dark .compare-row-btn.active { background:rgba(66,108,245,.2) }
+.ui-workbench.dark .compare-issues { background:rgba(242,217,168,.1);color:#f0c987;border-color:rgba(242,217,168,.35) }
+@media(max-width:760px) {
+.ui-workbench .compare-drawer { width:100vw }
+.ui-workbench .compare-drawer-head,.ui-workbench .compare-chips,.ui-workbench .compare-drawer-body { padding-left:14px;padding-right:14px }
+.ui-workbench .compare-tray { padding:10px 11px 10px 10px;font-size:13px }
+}

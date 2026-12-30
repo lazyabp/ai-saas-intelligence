@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { ExternalLink, GitCompareArrows, ShieldCheck } from 'lucide-react';
+import { ExternalLink, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getServerLocale, getServerT } from '@/lib/i18n-server';
@@ -8,6 +8,7 @@ import { getModelBySlug } from '@/lib/intelligence/queries';
 import { getPublicPriceRows } from '@/lib/pricing/queries';
 import { priceTableLabels } from '@/components/public/price-table';
 import { Eyebrow, SectionHead, WorkbenchPriceTable } from '@/components/ui-workbench/primitives';
+import { CompareToggleButton } from '@/components/ui-workbench/compare';
 
 type Ctx = { params: Promise<{ slug: string }> };
 
@@ -57,9 +58,15 @@ export default async function ModelDetailPage({ params }: Ctx) {
               {t('workbench.officialSource')} <ExternalLink size={14} />
             </a>
           )}
-          <Link className="btn-primary" href={lp('/compare')}>
-            {t('workbench.addToCompare')} <GitCompareArrows size={14} />
-          </Link>
+          <CompareToggleButton
+            variant="primary"
+            item={{
+              slug: model.slug,
+              label: model.modelName,
+              providerName: model.supplier.name,
+              modelId: model.modelId
+            }}
+          />
         </div>
       </div>
 
