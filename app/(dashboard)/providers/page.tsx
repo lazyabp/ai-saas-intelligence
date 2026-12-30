@@ -1,14 +1,14 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { getServerLocale, getServerT } from '@/lib/i18n-server';
 import { localizedPath } from '@/lib/i18n';
+import { count } from 'drizzle-orm';
+import { db } from '@/lib/db/drizzle';
+import { aiModels } from '@/lib/db/intelligence-schema';
 import { listSuppliers } from '@/lib/intelligence/queries';
 import { searchParamsToRecord } from '@/lib/intelligence/http';
 import { supplierQuerySchema, PUBLIC_VERIFICATION_STATUSES } from '@/lib/intelligence/validation';
-import { FilterBar } from '@/components/intelligence/filter-bar';
-import { Pagination } from '@/components/intelligence/pagination';
-import { StatusBadge } from '@/components/intelligence/status-badge';
-import { PageHeader } from '@/components/public/page-header';
+import { ChevronDown, Filter, Layers3, Search, SlidersHorizontal } from 'lucide-react';
+import { CountPill, Note, PageTitle, ProviderCards, WorkbenchPagination } from '@/components/ui-workbench/primitives';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getServerT();
@@ -31,80 +31,78 @@ export default async function ProvidersPage({
   const raw = searchParamsToRecord(await searchParams);
   const parsed = supplierQuerySchema.safeParse(raw);
   const q = parsed.success ? parsed.data : supplierQuerySchema.parse({});
-  const page = await listSuppliers(q, { publicOnly: true });
+  const [page, modelCountRows] = await Promise.all([
+    listSuppliers(q, { publicOnly: true }),
+    db.select({ supplierId: aiModels.supplierId, c: count() }).from(aiModels).groupBy(aiModels.supplierId)
+  ]);
+  const modelCounts = new Map(modelCountRows.map((r) => [r.supplierId, Number(r.c)]));
   const basePath = localizedPath('/providers', locale);
 
   return (
-    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
-      <PageHeader
-        eyebrow={t('publicHome.eyebrow')}
+    <>
+      <Note text={t('workbench.disclaimer')} linkHref="/methodology" linkLabel={t('workbench.viewMethodology')} locale={locale} />
+      <PageTitle
+        eyebrow={t('workbench.providerCoverage')}
         title={t('intelligence.publicProvidersTitle')}
         description={t('intelligence.publicProvidersSubtitle')}
-        meta={`${t('shared.total')}: ${page.total}`}
+        action={<CountPill icon={Layers3}>{page.total}</CountPill>}
       />
 
-      <FilterBar
-        action={basePath}
-        qValue={q.q}
-        searchPlaceholder={t('intelligence.searchPlaceholder')}
-        statusLabel={t('intelligence.status')}
-        statuses={PUBLIC_VERIFICATION_STATUSES.map((s) => ({ value: s, label: t(`intelligence.${s}`) }))}
-        statusValue={q.verificationStatus}
-        sortLabel={t('intelligence.sort')}
-        sorts={[
-          { value: 'name', label: t('intelligence.name') },
-          { value: 'slug', label: t('intelligence.slug') },
-          { value: 'lastVerifiedAt', label: t('intelligence.lastVerified') }
-        ]}
-        sortValue={q.sort}
-        orderLabel={t('intelligence.order')}
-        orders={[{ value: 'asc', label: t('intelligence.asc') }, { value: 'desc', label: t('intelligence.desc') }]}
-        orderValue={q.order}
-        perPageLabel={t('intelligence.apply')}
-        pageSize={q.pageSize}
-        applyLabel={t('intelligence.apply')}
-      />
-
-      <div className="border border-gray-200 bg-white overflow-x-auto">
-        <table className="w-full min-w-[820px] border-collapse text-left text-[13px]">
-          <thead>
-            <tr className="border-b border-gray-200 bg-gray-50 text-[11px] uppercase tracking-wider text-gray-600">
-              <th className="px-3 py-2.5 font-semibold">{t('intelligence.name')}</th>
-              <th className="px-3 py-2.5 font-semibold">{t('intelligence.category')}</th>
-              <th className="px-3 py-2.5 font-semibold">{t('intelligence.status')}</th>
-              <th className="px-3 py-2.5 font-semibold">{t('pricingIntel.verifiedAt')}</th>
-              <th className="px-3 py-2.5 font-semibold">{t('pricingIntel.sourceUrl')}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
-            {page.rows.map((row) => (
-              <tr key={row.id} className="align-top hover:bg-gray-50/70">
-                <td className="px-3 py-2.5">
-                  <Link href={localizedPath(`/providers/${row.slug}`, locale)} className="font-medium text-gray-900 hover:text-orange-700">
-                    {row.name}
-                  </Link>
-                  <div className="font-mono text-[11px] text-gray-400">{row.slug}</div>
-                </td>
-                <td className="px-3 py-2.5 text-xs text-gray-600">{row.providerCategory ?? '—'}</td>
-                <td className="px-3 py-2.5"><StatusBadge status={row.verificationStatus} label={t(`intelligence.${row.verificationStatus}`)} /></td>
-                <td className="px-3 py-2.5 font-mono text-xs text-gray-600 whitespace-nowrap">
-                  {row.lastVerifiedAt ? new Date(row.lastVerifiedAt).toISOString().slice(0, 10) : '—'}
-                </td>
-                <td className="px-3 py-2.5">
-                  <a href={row.pricingUrl} target="_blank" rel="noopener noreferrer" className="block max-w-[260px] truncate text-xs text-orange-700 hover:underline" title={row.pricingUrl}>
-                    {row.pricingUrl}
-                  </a>
-                </td>
-              </tr>
+      <form method="GET" action={basePath} className="filter-toolbar">
+        <label className="filter-search">
+          <Search size={15} />
+          <input aria-label={t('intelligence.searchPlaceholder')} name="q" defaultValue={q.q} placeholder={t('intelligence.searchPlaceholder')} />
+        </label>
+        <label className="filter-select">
+          <Filter size={14} />
+          <select aria-label={t('intelligence.status')} name="verificationStatus" defaultValue={q.verificationStatus ?? ''}>
+            <option value="">{t('shared.all')}</option>
+            {PUBLIC_VERIFICATION_STATUSES.map((s) => (
+              <option key={s} value={s}>{t(`intelligence.${s}`)}</option>
             ))}
-            {page.rows.length === 0 && (
-              <tr><td colSpan={5} className="px-3 py-10 text-center text-sm text-gray-500">{t('intelligence.empty')}</td></tr>
-            )}
-          </tbody>
-        </table>
+          </select>
+          <ChevronDown size={13} />
+        </label>
+        <label className="filter-select">
+          <SlidersHorizontal size={14} />
+          <select aria-label={t('intelligence.sort')} name="sort" defaultValue={q.sort}>
+            <option value="name">{t('intelligence.name')}</option>
+            <option value="slug">{t('intelligence.slug')}</option>
+            <option value="lastVerifiedAt">{t('intelligence.lastVerified')}</option>
+          </select>
+          <ChevronDown size={13} />
+        </label>
+        <label className="filter-select">
+          <select aria-label={t('intelligence.order')} name="order" defaultValue={q.order}>
+            <option value="asc">{t('intelligence.asc')}</option>
+            <option value="desc">{t('intelligence.desc')}</option>
+          </select>
+          <ChevronDown size={13} />
+        </label>
+        <button type="submit" className="btn-secondary">{t('intelligence.apply')}</button>
+      </form>
+
+      <div className="listing-intro">
+        <span>{t('intelligence.providers')}</span>
+        <span>{t('intelligence.modalities')} / {t('intelligence.models')}</span>
+        <span>{t('pricingIntel.verifiedAt')}</span>
       </div>
 
-      <Pagination
+      <ProviderCards
+        locale={locale}
+        verifiedLabel={t('intelligence.verified')}
+        items={page.rows.map((p) => ({
+          slug: p.slug,
+          name: p.name,
+          initials: p.name.slice(0, 2).toUpperCase(),
+          category: p.providerCategory ?? '—',
+          modalities: Array.isArray(p.supportedModalities) ? p.supportedModalities : [],
+          modelCount: modelCounts.get(p.id) ?? 0,
+          source: p.pricingUrl
+        }))}
+      />
+
+      <WorkbenchPagination
         basePath={basePath}
         query={raw}
         page={page.page}
@@ -112,6 +110,7 @@ export default async function ProvidersPage({
         prevLabel={t('pagination.prev')}
         nextLabel={t('pagination.next')}
       />
-    </main>
+      <p className="footnote">{t('publicHome.priceTableNote')}</p>
+    </>
   );
 }

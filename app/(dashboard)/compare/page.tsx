@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { getServerLocale, getServerT } from '@/lib/i18n-server';
 import { localizedPath } from '@/lib/i18n';
 import { listModels } from '@/lib/intelligence/queries';
 import { modelQuerySchema } from '@/lib/intelligence/validation';
 import { CompareForm } from '@/components/pricing/compare-form';
-import { PageHeader } from '@/components/public/page-header';
+import { CountPill, Note, PageTitle } from '@/components/ui-workbench/primitives';
+import { GitCompareArrows } from 'lucide-react';
+import Link from 'next/link';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getServerT();
@@ -30,21 +31,24 @@ export default async function ComparePage() {
   }));
 
   return (
-    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-6">
-      <PageHeader
-        eyebrow={t('publicHome.eyebrow')}
+    <>
+      <Note text={t('workbench.disclaimer')} linkHref="/methodology" linkLabel={t('workbench.viewMethodology')} locale={locale} />
+      <PageTitle
+        eyebrow={t('workbench.compare')}
         title={t('pricingIntel.compareTitle')}
         description={t('pricingIntel.compareSubtitle')}
-        meta={`${t('shared.total')}: ${models.length}`}
+        action={<CountPill icon={GitCompareArrows}>{models.length}</CountPill>}
       />
       {models.length === 0 ? (
-        <p className="text-sm text-gray-600">{t('pricingIntel.noModels')}</p>
+        <div className="panel"><div className="empty-state"><GitCompareArrows size={22} /><strong>{t('pricingIntel.noModels')}</strong></div></div>
       ) : (
         <CompareForm models={models} />
       )}
-      <Link href={localizedPath('/calculator', locale)} className="text-sm text-orange-600 hover:underline">
-        {t('pricingIntel.calculate')}
-      </Link>
-    </main>
+      <div className="trust-strip">
+        <div className="trust-icon"><GitCompareArrows size={20} /></div>
+        <div><b>{t('workbench.trustTitle')}</b><p>{t('workbench.trustBody')}</p></div>
+        <Link href={localizedPath('/calculator', locale)}>{t('pricingIntel.calculate')} →</Link>
+      </div>
+    </>
   );
 }

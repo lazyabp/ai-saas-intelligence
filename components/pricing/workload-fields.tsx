@@ -2,7 +2,7 @@
 
 import { useI18n } from '@/components/locale-provider';
 
-const inputClass = 'flex h-9 w-full rounded-md border border-gray-200 bg-white px-3 text-sm';
+const inputClass = 'number-input';
 
 const NUMERIC_FIELDS = [
   { name: 'monthlyRequests', key: 'monthlyRequests', defaultValue: '10000' },
@@ -28,12 +28,10 @@ export function WorkloadFields({
   const { t } = useI18n();
   return (
     <div className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="pricing-fields">
         {NUMERIC_FIELDS.map((field) => (
-          <div key={field.name} className="space-y-1">
-            <label htmlFor={`wl-${field.name}`} className="text-xs text-gray-600">
-              {t(`pricingIntel.${field.key}`)}
-            </label>
+          <label key={field.name} className="pricing-field-label">
+            <span>{t(`pricingIntel.${field.key}`)}</span>
             <input
               id={`wl-${field.name}`}
               name={field.name}
@@ -41,21 +39,19 @@ export function WorkloadFields({
               className={inputClass}
               inputMode="decimal"
             />
-          </div>
+          </label>
         ))}
       </div>
-      <div className="space-y-1">
-        <label htmlFor="wl-conditions" className="text-xs text-gray-600">
-          {t('pricingIntel.requestConditions')}
-        </label>
+      <label className="pricing-field-label">
+        <span>{t('pricingIntel.requestConditions')}</span>
         <textarea
           id="wl-conditions"
           name="conditionsJson"
           rows={2}
           defaultValue={defaultConditions}
-          className="w-full rounded-md border border-gray-200 bg-white p-2 text-sm font-mono"
+          className="pricing-textarea"
         />
-      </div>
+      </label>
     </div>
   );
 }

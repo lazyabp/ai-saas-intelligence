@@ -1,15 +1,26 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { getServerLocale, getServerT } from '@/lib/i18n-server';
 import { localizedPath } from '@/lib/i18n';
 import { listModels, listSuppliers } from '@/lib/intelligence/queries';
 import { modelQuerySchema, supplierQuerySchema } from '@/lib/intelligence/validation';
-import { listPrices } from '@/lib/pricing/queries';
-import { priceQuerySchema } from '@/lib/pricing/validation';
-import { PageHeader } from '@/components/public/page-header';
-import { StatStrip } from '@/components/public/stat-strip';
-import { PriceTable, priceTableLabels, type PriceTableRow } from '@/components/public/price-table';
-import { StatusBadge } from '@/components/intelligence/status-badge';
+import { getPublicPriceRows } from '@/lib/pricing/queries';
+import { Decimal } from '@/lib/pricing/decimal';
+import { priceTableLabels } from '@/components/public/price-table';
+import {
+  CalculatorTeaser,
+  ChangeList,
+  type ChangeRowItem,
+  Eyebrow,
+  Metric,
+  PriceChart,
+  ProviderCards,
+  SectionHead,
+  TextLink,
+  TrustStrip,
+  WorkbenchPriceTable
+} from '@/components/ui-workbench/primitives';
+import { Activity, ArrowRight, Calculator, Check, Layers3, ShieldCheck, Table2 } from 'lucide-react';
+import Link from 'next/link';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getServerT();
@@ -30,142 +41,188 @@ export default async function HomePage() {
   const locale = await getServerLocale();
   const lp = (path: string) => localizedPath(path, locale);
 
-  const [providersPage, modelsPage, pricesPage] = await Promise.all([
+  const [providersPage, modelsPage, priceRows, historyPage] = await Promise.all([
     listSuppliers(supplierQuerySchema.parse({ pageSize: 50, sort: 'lastVerifiedAt', order: 'desc' }), { publicOnly: true }),
     listModels(modelQuerySchema.parse({ pageSize: 50, sort: 'lastVerifiedAt', order: 'desc' }), { publicOnly: true }),
-    listPrices(priceQuerySchema.parse({ pageSize: 15, includeHistory: false }), { publicOnly: true })
+    getPublicPriceRows({ limit: 15 }),
+    getPublicPriceRows({ limit: 50 })
   ]);
 
-  const modelLabels = new Map(modelsPage.rows.map((m) => [m.id, {
-    slug: m.slug,
-    name: m.modelName,
-    supplierName: m.supplierName
-  }]));
+  const modelLabels = new Map<number, { slug?: string; name?: string; supplierName?: string }>();
+  for (const p of [...priceRows, ...historyPage]) {
+    modelLabels.set(p.modelId, { slug: p.modelSlug, name: p.modelName, supplierName: p.supplierName });
+  }
 
-  const priceRows: PriceTableRow[] = pricesPage.rows.map((p) => ({
-    ...p,
-    ...(modelLabels.get(p.modelId) ?? {})
-  }));
+  const byId = new Map(historyPage.map((p) => [p.priceVersionId, p]));
+  const changeItems: ChangeRowItem[] = historyPage
+    .filter((p) => p.parentVersionId !== null && byId.has(p.parentVersionId))
+    .slice(0, 6)
+    .map((p) => {
+      const parent = byId.get(p.parentVersionId!)!;
+      const delta = parent.currency === p.currency
+        ? Decimal.from(p.amount).sub(Decimal.from(parent.amount)).toString()
+        : null;
+      return {
+        key: String(p.priceVersionId),
+        modelName: modelLabels.get(p.modelId)?.name ?? `Model #${p.modelId}`,
+        modelSlug: modelLabels.get(p.modelId)?.slug,
+        providerName: modelLabels.get(p.modelId)?.supplierName ?? '',
+        date: p.effectiveFrom.slice(0, 10),
+        previous: `${parent.amount} ${parent.currency}`,
+        current: `${p.amount} ${p.currency}`,
+        delta,
+        changeType: delta !== null && delta.startsWith('-') ? 'down' : 'up',
+        sourceUrl: p.sourceUrl,
+        note: p.changeReason ?? 'verified price version'
+      };
+    });
 
-  const allVerifiedDates = [
+  const chartPoints = [...historyPage]
+    .filter((p) => p.rateType === 'input_tokens' || p.rateType === 'output_tokens')
+    .sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom))
+    .slice(-8)
+    .map((p) => ({
+      date: p.effectiveFrom.slice(5, 10),
+      input: Number(p.rateType === 'input_tokens' ? p.amount : 0),
+      output: Number(p.rateType === 'output_tokens' ? p.amount : 0)
+    }));
+
+  const visualBars = priceRows
+    .filter((p) => p.rateType === 'input_tokens' || p.rateType === 'output_tokens')
+    .slice(0, 3)
+    .map((p) => ({
+      label: p.modelName ?? p.modelSlug ?? `Model #${p.modelId}`,
+      amount: `${p.currency} ${p.amount} / ${p.unitQuantity} ${p.billingUnit}`,
+      width: `${Math.min(100, Math.max(12, Number(p.amount) * 30 + 12))}%`
+    }));
+
+  const allDates = [
     ...providersPage.rows.map((r) => r.lastVerifiedAt),
     ...modelsPage.rows.map((r) => r.lastVerifiedAt),
-    ...pricesPage.rows.map((r) => r.verifiedAt)
+    ...priceRows.map((r) => r.verifiedAt)
   ].filter((v): v is Date => v instanceof Date && !Number.isNaN(v.getTime()));
-  const lastVerified = allVerifiedDates.length > 0
-    ? new Date(Math.max(...allVerifiedDates.map((d) => d.getTime()))).toISOString().slice(0, 10)
+  const lastVerified = allDates.length > 0
+    ? new Date(Math.max(...allDates.map((d) => d.getTime()))).toISOString().slice(0, 10)
     : '—';
 
   return (
-    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
-      <PageHeader
-        eyebrow={t('publicHome.eyebrow')}
-        title={t('publicHome.title')}
-        description={t('publicHome.subtitle')}
-        meta={`${t('publicHome.lastVerified')}: ${lastVerified}`}
-      />
-
-      <div className="flex flex-wrap gap-2">
-        <Link href={lp('/calculator')} className="inline-flex items-center rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700">
-          {t('pricingIntel.calculate')}
-        </Link>
-        <Link href={lp('/compare')} className="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-900 hover:bg-gray-50">
-          {t('pricingIntel.compare')}
-        </Link>
-        <Link href={lp('/changes')} className="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-900 hover:bg-gray-50">
-          {t('publicNav.changes')}
-        </Link>
-        <Link href={lp('/methodology')} className="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-900 hover:bg-gray-50">
-          {t('publicNav.methodology')}
-        </Link>
+    <>
+      <div className="hero-panel">
+        <div className="hero-copy">
+          <Eyebrow>{t('publicHome.eyebrow')}</Eyebrow>
+          <h1>{t('publicHome.title')}</h1>
+          <p>{t('publicHome.subtitle')}</p>
+          <div className="hero-actions">
+            <Link className="btn-primary" href={lp('/compare')}>{t('pricingIntel.compare')} <ArrowRight size={15} /></Link>
+            <Link className="btn-secondary" href={lp('/calculator')}><Calculator size={15} />{t('pricingIntel.calculate')}</Link>
+          </div>
+          <div className="hero-proof">
+            <span><Check size={13} />{t('publicAbout.data1')}</span>
+            <span><Check size={13} />{t('publicAbout.data2')}</span>
+            <span><Check size={13} />{t('publicAbout.data3')}</span>
+          </div>
+        </div>
+        <div className="hero-visual">
+          <div className="visual-header">
+            <div><span className="window-dot" /><span className="window-dot" /><span className="window-dot" /></div>
+            <span>{t('publicHome.latestPrices')}</span>
+            <Activity size={16} />
+          </div>
+          <div className="visual-main">
+            <small>{t('publicHome.statPrices')}</small>
+            <strong>{priceRows.length}</strong>
+            <span className="visual-note"><ShieldCheck size={13} />{t('publicHome.lastVerified')}: {lastVerified}</span>
+          </div>
+          <div className="visual-bars">
+            {visualBars.map((bar, i) => (
+              <div key={`${bar.label}-${i}`}>
+                <span>{bar.label}</span>
+                <i style={{ '--bar': bar.width } as React.CSSProperties} />
+                <b>{bar.amount}</b>
+              </div>
+            ))}
+            {visualBars.length === 0 && <div><span>—</span><i style={{ '--bar': '0%' } as React.CSSProperties} /><b>—</b></div>}
+          </div>
+          <div className="visual-footer">
+            <span>{t('publicHome.statModels')}: {modelsPage.total}</span>
+            <span>{t('publicHome.statProviders')}: {providersPage.total}</span>
+          </div>
+        </div>
       </div>
 
-      <StatStrip items={[
-        { label: t('publicHome.statProviders'), value: String(providersPage.total), hint: t('publicHome.verifiedOnly') },
-        { label: t('publicHome.statModels'), value: String(modelsPage.total), hint: t('publicHome.verifiedOnly') },
-        { label: t('publicHome.statPrices'), value: String(pricesPage.total), hint: t('publicHome.currentPrices') },
-        { label: t('publicHome.statLastVerified'), value: lastVerified, hint: t('pricingIntel.verified') }
-      ]} />
+      <div className="section-head compact-head">
+        <div><span className="section-kicker">{t('workbench.catalog')}</span><h2>{t('workbench.catalog')}</h2></div>
+        <span className="demo-tag"><span />{t('publicHome.verifiedOnly')}</span>
+      </div>
+      <div className="metrics-grid">
+        <Metric label={t('workbench.verifiedProviders')} value={String(providersPage.total)} detail={t('publicHome.verifiedOnly')} icon={Layers3} />
+        <Metric label={t('workbench.indexedModels')} value={String(modelsPage.total)} detail={t('publicHome.verifiedOnly')} icon={Table2} />
+        <Metric label={t('workbench.priceVersions')} value={String(priceRows.length)} detail={t('publicHome.currentPrices')} icon={Activity} />
+        <Metric label={t('workbench.lastVerified')} value={lastVerified} detail={t('pricingIntel.verified')} icon={ShieldCheck} />
+      </div>
 
-      <section className="space-y-3">
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <h2 className="text-lg font-semibold text-gray-900">{t('publicHome.latestPrices')}</h2>
-            <p className="text-xs text-gray-600">{t('publicHome.priceTableNote')}</p>
+      <SectionHead
+        kicker={t('publicHome.eyebrow')}
+        title={t('workbench.popularModels')}
+        description={t('publicHome.priceTableNote')}
+        action={<TextLink href="/models" locale={locale}>{t('workbench.browseAllModels')}</TextLink>}
+      />
+      <div className="panel model-panel">
+        <WorkbenchPriceTable rows={priceRows.slice(0, 8)} locale={locale} labels={priceTableLabels(t)} />
+      </div>
+
+      <div className="split-section">
+        <div className="panel history-panel">
+          <div className="panel-heading">
+            <div><span className="section-kicker">{t('workbench.historyTitle')}</span><h3>{t('workbench.costTrend')}</h3></div>
+            <span className="period-select">{t('workbench.lastVerified')}: {lastVerified}</span>
           </div>
-          <Link href={lp('/providers')} className="text-sm text-orange-700 hover:underline whitespace-nowrap">
-            {t('intelligence.providers')} →
-          </Link>
+          <PriceChart points={chartPoints} inputLabel="input_tokens" outputLabel="output_tokens" note={t('publicHome.priceTableNote')} />
         </div>
-        <PriceTable
-          rows={priceRows}
-          labels={priceTableLabels(t)}
-          showModel
-          modelBasePath={lp('/models')}
+        <CalculatorTeaser
+          title={t('pricingIntel.calculatorTitle')}
+          body={t('pricingIntel.calculatorSubtitle')}
+          href="/calculator"
+          label={t('pricingIntel.calculate')}
+          locale={locale}
         />
-      </section>
+      </div>
 
-      <section className="space-y-3">
-        <div className="flex items-end justify-between gap-4">
-          <h2 className="text-lg font-semibold text-gray-900">{t('intelligence.providers')}</h2>
-          <Link href={lp('/providers')} className="text-sm text-orange-700 hover:underline whitespace-nowrap">
-            {t('shared.viewMore')} →
-          </Link>
-        </div>
-        <div className="border border-gray-200 bg-white overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-[13px]">
-            <thead>
-              <tr className="border-b border-gray-200 bg-gray-50 text-[11px] uppercase tracking-wider text-gray-600">
-                <th className="px-3 py-2.5 font-semibold">{t('intelligence.name')}</th>
-                <th className="px-3 py-2.5 font-semibold">{t('intelligence.category')}</th>
-                <th className="px-3 py-2.5 font-semibold">{t('pricingIntel.verifiedAt')}</th>
-                <th className="px-3 py-2.5 font-semibold">{t('intelligence.status')}</th>
-                <th className="px-3 py-2.5 font-semibold">{t('pricingIntel.sourceUrl')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {providersPage.rows.map((p) => (
-                <tr key={p.id} className="hover:bg-gray-50/70">
-                  <td className="px-3 py-2.5">
-                    <Link href={lp(`/providers/${p.slug}`)} className="font-medium text-gray-900 hover:text-orange-700">
-                      {p.name}
-                    </Link>
-                    <div className="font-mono text-[11px] text-gray-400">{p.slug}</div>
-                  </td>
-                  <td className="px-3 py-2.5 text-xs text-gray-600">{p.providerCategory ?? '—'}</td>
-                  <td className="px-3 py-2.5 font-mono text-xs text-gray-600">
-                    {p.lastVerifiedAt ? new Date(p.lastVerifiedAt).toISOString().slice(0, 10) : '—'}
-                  </td>
-                  <td className="px-3 py-2.5">
-                    <StatusBadge status={p.verificationStatus} label={t(`intelligence.${p.verificationStatus}`)} />
-                  </td>
-                  <td className="px-3 py-2.5">
-                    <a href={p.pricingUrl} target="_blank" rel="noopener noreferrer" className="block max-w-[220px] truncate text-xs text-orange-700 hover:underline" title={p.pricingUrl}>
-                      {p.pricingUrl}
-                    </a>
-                  </td>
-                </tr>
-              ))}
-              {providersPage.rows.length === 0 && (
-                <tr><td colSpan={5} className="px-3 py-8 text-center text-sm text-gray-500">{t('intelligence.empty')}</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <SectionHead
+        kicker={t('publicNav.changes')}
+        title={t('workbench.recentChanges')}
+        action={<TextLink href="/changes" locale={locale}>{t('workbench.viewAllChanges')}</TextLink>}
+      />
+      <div className="panel"><ChangeList items={changeItems} compact locale={locale} /></div>
 
-      <section className="grid gap-4 md:grid-cols-3">
-        {[
-          { title: t('publicHome.pillar1Title'), body: t('publicHome.pillar1Body') },
-          { title: t('publicHome.pillar2Title'), body: t('publicHome.pillar2Body') },
-          { title: t('publicHome.pillar3Title'), body: t('publicHome.pillar3Body') }
-        ].map((pillar) => (
-          <div key={pillar.title} className="border-t-2 border-orange-500 bg-white border-x border-b border-gray-200 p-4">
-            <h3 className="text-sm font-semibold text-gray-900">{pillar.title}</h3>
-            <p className="mt-2 text-xs text-gray-600 leading-relaxed">{pillar.body}</p>
-          </div>
-        ))}
-      </section>
-    </main>
+      <SectionHead
+        kicker={t('workbench.providerCoverage')}
+        title={t('intelligence.providers')}
+        description={t('publicHome.priceTableNote')}
+        action={<TextLink href="/providers" locale={locale}>{t('workbench.viewProviders')}</TextLink>}
+      />
+      <ProviderCards
+        locale={locale}
+        verifiedLabel={t('intelligence.verified')}
+        items={providersPage.rows.slice(0, 8).map((p) => ({
+          slug: p.slug,
+          name: p.name,
+          initials: p.name.slice(0, 2).toUpperCase(),
+          category: p.providerCategory ?? '—',
+          modalities: Array.isArray(p.supportedModalities) ? p.supportedModalities : [],
+          modelCount: modelsPage.rows.filter((m) => m.supplierId === p.id).length,
+          source: p.pricingUrl,
+          verified: true
+        }))}
+      />
+
+      <TrustStrip
+        title={t('workbench.trustTitle')}
+        body={t('workbench.trustBody')}
+        href="/methodology"
+        linkLabel={t('workbench.viewMethodology')}
+        locale={locale}
+      />
+    </>
   );
 }

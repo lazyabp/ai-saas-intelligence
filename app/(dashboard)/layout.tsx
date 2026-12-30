@@ -2,6 +2,9 @@
 
 import Link from 'next/link';
 import { use, useState, Suspense } from 'react';
+import { usePathname } from 'next/navigation';
+import '../ui-workbench.css';
+import { PublicShell } from '@/components/ui-workbench/shell';
 import { Button } from '@/components/ui/button';
 import { CircleIcon, Home, LogOut, LayoutDashboard } from 'lucide-react';
 import type { AppSettings } from '@/lib/settings';
@@ -141,6 +144,19 @@ function Header() {
 }
 
 export default function Layout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname() ?? '/';
+  const normalized = pathname.replace(/^\/zh(?=\/|$)/, '') || '/';
+  // Member center (/dashboard/**) and billing (/pricing) keep the original layout.
+  const legacy =
+    normalized === '/dashboard' ||
+    normalized.startsWith('/dashboard/') ||
+    normalized === '/pricing' ||
+    normalized.startsWith('/pricing/');
+
+  if (!legacy) {
+    return <PublicShell>{children}</PublicShell>;
+  }
+
   return (
     <section className="flex flex-col min-h-screen">
       <Header />

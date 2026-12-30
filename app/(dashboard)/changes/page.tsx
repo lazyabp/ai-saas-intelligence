@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Activity, ArrowRight, CircleHelp, ExternalLink, Filter, Search, ShieldCheck, SlidersHorizontal, TrendingUp } from 'lucide-react';
 import { getServerLocale, getServerT } from '@/lib/i18n-server';
 import { localizedPath } from '@/lib/i18n';
 import { inArray } from 'drizzle-orm';
@@ -10,8 +11,8 @@ import { Decimal } from '@/lib/pricing/decimal';
 import { RATE_TYPES } from '@/lib/pricing/domain';
 import { listPrices } from '@/lib/pricing/queries';
 import { priceQuerySchema } from '@/lib/pricing/validation';
-import { PageHeader } from '@/components/public/page-header';
-import { ConditionChips, SourceProvenance, priceTableLabels } from '@/components/public/price-table';
+import { priceTableLabels } from '@/components/public/price-table';
+import { PageTitle } from '@/components/ui-workbench/primitives';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getServerT();
@@ -49,106 +50,101 @@ export default async function ChangesPage({
     for (const m of modelRows) modelMap.set(m.id, { slug: m.slug, name: m.name });
   }
 
+  const currentCount = page.rows.filter((p) => p.effectiveTo === null).length;
+  const closedCount = page.rows.filter((p) => p.effectiveTo !== null).length;
+
   return (
-    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
-      <PageHeader
-        eyebrow={t('publicHome.eyebrow')}
+    <>
+      <PageTitle
+        locale={locale}
+        eyebrow={t('publicNav.changes')}
         title={t('publicNav.changes')}
         description={t('publicChanges.subtitle')}
-        meta={`${t('shared.total')}: ${page.total}`}
+        action={<span className="demo-tag"><span />{t('shared.total')}: {page.total}</span>}
       />
 
-      <form method="GET" action={lp('/changes')} className="flex flex-wrap items-end gap-3">
-        <div className="space-y-1">
-          <label htmlFor="changes-model" className="text-xs text-gray-600">{t('pricingIntel.modelSlug')}</label>
-          <input id="changes-model" name="modelSlug" defaultValue={query.modelSlug ?? ''} className="h-9 rounded-md border border-gray-200 bg-white px-2 text-sm" />
-        </div>
-        <div className="space-y-1">
-          <label htmlFor="changes-rate" className="text-xs text-gray-600">{labels.rateType}</label>
-          <select id="changes-rate" name="rateType" defaultValue={query.rateType ?? ''} className="h-9 rounded-md border border-gray-200 bg-white px-2 text-sm">
+      <div className="change-summary pricing-change-summary">
+        <div><span className="summary-icon"><Activity size={16} /></span><span>{t('workbench.priceVersions')}<strong>{String(page.total).padStart(2, '0')}</strong></span></div>
+        <div><span className="summary-icon green"><ShieldCheck size={16} /></span><span>{t('publicChanges.current')}<strong>{String(currentCount).padStart(2, '0')}</strong></span></div>
+        <div><span className="summary-icon amber"><CircleHelp size={16} /></span><span>{t('publicChanges.closed')}<strong>{String(closedCount).padStart(2, '0')}</strong></span></div>
+      </div>
+
+      <form method="GET" action={lp('/changes')} className="filter-toolbar pricing-change-filters">
+        <label className="filter-search">
+          <Search size={15} />
+          <input
+            aria-label={t('pricingIntel.modelSlug')}
+            name="modelSlug"
+            placeholder={t('pricingIntel.modelSlug')}
+            defaultValue={query.modelSlug ?? ''}
+          />
+        </label>
+        <label className="filter-select">
+          <Filter size={14} />
+          <select aria-label={labels.rateType} name="rateType" defaultValue={query.rateType ?? ''}>
             <option value="">{t('shared.all')}</option>
             {RATE_TYPES.map((r) => <option key={r} value={r}>{r}</option>)}
           </select>
-        </div>
-        <button type="submit" className="h-9 rounded-md bg-gray-900 px-4 text-sm text-white">
-          {t('intelligence.apply')}
-        </button>
+        </label>
+        <button type="submit" className="btn-secondary">{t('intelligence.apply')}</button>
       </form>
 
-      <div className="border border-gray-200 bg-white overflow-x-auto">
-        <table className="w-full min-w-[980px] border-collapse text-left text-[13px]">
-          <thead>
-            <tr className="border-b border-gray-200 bg-gray-50 text-[11px] uppercase tracking-wider text-gray-600">
-              <th className="px-3 py-2.5 font-semibold">{t('pricingIntel.effectiveFrom')}</th>
-              <th className="px-3 py-2.5 font-semibold">{labels.model}</th>
-              <th className="px-3 py-2.5 font-semibold">{labels.rateType}</th>
-              <th className="px-3 py-2.5 font-semibold text-right">{t('publicChanges.previous')}</th>
-              <th className="px-3 py-2.5 font-semibold text-right">{t('publicChanges.current')}</th>
-              <th className="px-3 py-2.5 font-semibold text-right">{t('publicChanges.delta')}</th>
-              <th className="px-3 py-2.5 font-semibold">{labels.conditions}</th>
-              <th className="px-3 py-2.5 font-semibold">{labels.source}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
-            {page.rows.map((row) => {
-              const parent = row.parentVersionId !== null ? byId.get(row.parentVersionId) : undefined;
-              let delta: string | null = null;
-              if (parent && parent.currency === row.currency) {
-                delta = Decimal.from(row.amount).sub(Decimal.from(parent.amount)).toString();
-              }
-              const model = modelMap.get(row.modelId);
-              return (
-                <tr key={row.priceVersionId} className="align-top hover:bg-gray-50/70">
-                  <td className="px-3 py-2.5 font-mono text-xs text-gray-700 whitespace-nowrap">
-                    {row.effectiveFrom.slice(0, 10)}
-                    <div className="text-[11px] text-gray-400">v#{row.versionNumber}{row.effectiveTo ? ` · ${t('publicChanges.closed')}` : ''}</div>
-                  </td>
-                  <td className="px-3 py-2.5">
-                    {model ? (
-                      <Link href={lp(`/models/${model.slug}`)} className="font-medium text-gray-900 hover:text-orange-700">
-                        {model.name}
-                      </Link>
-                    ) : (
-                      <span className="text-gray-700">Model #{row.modelId}</span>
-                    )}
-                  </td>
-                  <td className="px-3 py-2.5 font-mono text-xs">{row.rateType}</td>
-                  <td className="px-3 py-2.5 text-right font-mono tabular-nums text-xs text-gray-500">
-                    {parent ? `${parent.amount} ${parent.currency}` : '—'}
-                  </td>
-                  <td className="px-3 py-2.5 text-right font-mono tabular-nums font-semibold text-gray-900">
-                    {row.amount} {row.currency}
-                    <div className="text-[11px] font-normal text-gray-500">/ {row.unitQuantity} {row.billingUnit}</div>
-                  </td>
-                  <td className="px-3 py-2.5 text-right font-mono tabular-nums text-xs">
-                    {delta !== null ? (
-                      <span className={delta.startsWith('-') ? 'text-green-700' : delta === '0' ? 'text-gray-500' : 'text-red-700'}>
-                        {delta}
-                      </span>
-                    ) : <span className="text-gray-400">—</span>}
-                  </td>
-                  <td className="px-3 py-2.5">
-                    <ConditionChips conditions={row.conditions} emptyLabel={labels.noConditions} />
-                  </td>
-                  <td className="px-3 py-2.5">
-                    <SourceProvenance
-                      sourceUrl={row.sourceUrl}
-                      verifiedAt={row.verifiedAt}
-                      versionNumber={row.versionNumber}
-                      changeReason={row.changeReason}
-                      sourceLabel={labels.source}
-                      verifiedLabel={labels.verified}
-                    />
-                  </td>
-                </tr>
-              );
-            })}
-            {page.rows.length === 0 && (
-              <tr><td colSpan={8} className="px-3 py-10 text-center text-sm text-gray-500">{t('publicChanges.empty')}</td></tr>
-            )}
-          </tbody>
-        </table>
+      <div className="pricing-change-intro"><span>{t('publicNav.changes')}</span><span>{page.rows.length} {t('workbench.priceVersions')}</span></div>
+      <div className="panel pricing-change-list">
+        {page.rows.length === 0 ? (
+          <div className="empty-state"><Activity size={22} /><strong>{t('publicChanges.empty')}</strong></div>
+        ) : page.rows.map((row, i) => {
+          const parent = row.parentVersionId !== null ? byId.get(row.parentVersionId) : undefined;
+          const delta = parent && parent.currency === row.currency
+            ? Decimal.from(row.amount).sub(Decimal.from(parent.amount)).toString()
+            : null;
+          const model = modelMap.get(row.modelId);
+          const changeType = delta === null ? 'new' : delta.startsWith('-') ? 'down' : 'up';
+          return (
+            <article className="pricing-change-row" key={row.priceVersionId}>
+              <div className={`change-icon change-${i % 4}`}>
+                <i>{changeType === 'down' ? <ArrowRight size={15} /> : changeType === 'up' ? <TrendingUp size={15} /> : <Activity size={15} />}</i>
+              </div>
+              <div className="pricing-change-main">
+                <div className="pricing-change-name">
+                  {model ? (
+                    <Link href={lp(`/models/${model.slug}`)}><b>{model.name}</b></Link>
+                  ) : <b>Model #{row.modelId}</b>}
+                  <span className="change-provider">{row.rateType} · v#{row.versionNumber}</span>
+                  <span className={`type-badge ${changeType === 'down' ? 'type-down' : ''}`}>
+                    {delta ?? t('publicChanges.current')}
+                  </span>
+                </div>
+                <p>{row.effectiveFrom.slice(0, 10)} <span>· {t('pricingIntel.verifiedAt')}: {row.verifiedAt.slice(0, 10)}{row.effectiveTo ? ` · ${t('publicChanges.closed')}` : ''}</span></p>
+                <small>
+                  {row.conditions.length === 0 ? labels.noConditions : (
+                    <div className="tag-row">
+                      {row.conditions.map((c, idx) => (
+                        <span className="tag" key={`${c.key}-${idx}`} title={`${c.comparison} · ${c.group}`}>
+                          {c.key}={Array.isArray(c.value) ? c.value.join(', ') : String(c.value)}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </small>
+              </div>
+              <div className="pricing-change-values">
+                <span>{parent ? `${parent.amount} ${parent.currency}` : '—'} <ArrowRight size={12} /> {row.amount} {row.currency}</span>
+                <small>{t('publicChanges.delta')}: {delta ?? '—'} / {row.unitQuantity} {row.billingUnit}</small>
+              </div>
+              <a className="source-link" href={row.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={`${labels.source}: ${row.sourceUrl}`} title={row.sourceUrl}>
+                <ExternalLink size={14} />
+              </a>
+            </article>
+          );
+        })}
       </div>
-    </main>
+
+      <div className="source-callout wide-callout">
+        <ShieldCheck size={16} />
+        <span><b>{t('workbench.trustTitle')}</b> {t('publicMethodology.s5Body')}</span>
+        <Link href={lp('/methodology')}>{t('workbench.viewMethodology')} <ArrowRight size={13} /></Link>
+      </div>
+    </>
   );
 }

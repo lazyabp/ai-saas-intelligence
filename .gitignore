@@ -12,6 +12,7 @@
 # next.js
 /.next/
 /out/
+/UI/
 
 # production
 /build

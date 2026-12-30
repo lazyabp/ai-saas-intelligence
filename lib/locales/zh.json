@@ -2,7 +2,6 @@
   "app": {
     "announcementDefault": "新功能：OAuth 登录和多语言支持已上线！"
   },
-
   "nav": {
     "dashboard": "控制台",
     "team": "团队",
@@ -23,7 +22,6 @@
     "switchToLight": "切换到浅色模式",
     "switchToDark": "切换到深色模式"
   },
-
   "adminNav": {
     "overview": "概览",
     "users": "用户",
@@ -38,7 +36,6 @@
     "monitoring": "监控",
     "reviews": "审核队列"
   },
-
   "auth": {
     "signInTitle": "登录",
     "signUpTitle": "创建账户",
@@ -74,7 +71,6 @@
     "signInToExisting": "登录已有账户",
     "signInToYourAccount": "登录您的账户"
   },
-
   "dashboard": {
     "headline": "欢迎来到您的工作空间",
     "subheadline": "在此统一管理团队、订阅和账单。",
@@ -111,7 +107,6 @@
     "enterPassword": "请输入密码",
     "role": "角色"
   },
-
   "activity": {
     "title": "活动日志",
     "subtitle": "您账户最近的操作记录。",
@@ -134,7 +129,6 @@
     "createdTeam": "您创建了新团队",
     "fromIp": "来自 IP {ip}"
   },
-
   "general": {
     "title": "基本信息设置",
     "subtitle": "管理您的个人资料和账户偏好。",
@@ -147,7 +141,6 @@
     "accountInfo": "账户信息",
     "accountUpdated": "账户已更新。"
   },
-
   "security": {
     "title": "安全",
     "subtitle": "管理您的密码和账户安全。",
@@ -171,7 +164,6 @@
     "incorrectPasswordDelete": "密码错误，账户删除失败。",
     "passwordRequiredToDelete": "请输入密码以删除账户。"
   },
-
   "pricing": {
     "title": "价格方案",
     "subtitle": "选择适合您需求的套餐。",
@@ -192,7 +184,6 @@
     "noStripePrice": "此套餐尚未关联 Stripe 价格。",
     "getStarted": "立即开始"
   },
-
   "adminOverview": {
     "title": "后台概览",
     "users": "用户",
@@ -219,7 +210,6 @@
     "stripeEmpty": "Stripe 无返回。配置密钥后请使用订单页同步。",
     "noTeamLabel": "无团队"
   },
-
   "adminUsers": {
     "title": "用户管理",
     "subtitle": "管理所有已注册用户。",
@@ -248,7 +238,6 @@
     "team": "团队",
     "accountsCount": "共 {n} 个账户"
   },
-
   "adminTeams": {
     "title": "团队管理",
     "subtitle": "管理所有团队及其订阅。",
@@ -278,7 +267,6 @@
     "incomplete": "不完整",
     "teamsCount": "共 {n} 个团队"
   },
-
   "adminTeamDetail": {
     "title": "团队详情",
     "info": "基本信息",
@@ -300,7 +288,6 @@
     "owner": "所有者",
     "notFoundLabel": "团队 #{id} 不存在。"
   },
-
   "adminPlans": {
     "title": "套餐管理",
     "subtitle": "管理价格套餐，修改后自动同步 Stripe。",
@@ -337,7 +324,6 @@
     "stripeSyncTitle": "Stripe 同步",
     "stripeSyncDesc": "价格变更（金额、币种、周期、试用期天数）会自动在此套餐的 Stripe Product 下创建新的 Stripe Price 对象。名称 / 描述 / 功能列表则直接更新现有 Stripe Product。"
   },
-
   "adminOrders": {
     "title": "订单 & 订阅",
     "subtitle": "Stripe 实时同步数据。",
@@ -382,7 +368,6 @@
     "billingManual": "手动",
     "billingUpcoming": "即将发生"
   },
-
   "adminSettings": {
     "title": "系统设置",
     "subtitle": "配置站点和首页。",
@@ -421,7 +406,6 @@
     "stripeNotConfiguredDesc": "请设置 STRIPE_SECRET_KEY 启用 Stripe 功能。",
     "homepageSeoHint": "控制落地页的 HTML <title> 和 <meta> 标签。"
   },
-
   "team": {
     "notMember": "用户不在任何团队中。",
     "onlyOwnerCanRemove": "只有团队所有者能移除成员。",
@@ -431,7 +415,6 @@
     "inviteAlreadySent": "该邮箱已收到过邀请。",
     "inviteSent": "邀请已发送。"
   },
-
   "shared": {
     "loading": "加载中...",
     "savingNow": "保存中...",
@@ -456,7 +439,6 @@
     "syncing": "同步中...",
     "updating": "更新中..."
   },
-
   "pagination": {
     "prev": "上一页",
     "next": "下一页",
@@ -464,7 +446,6 @@
     "results": "共 {total} 条",
     "perPage": "条/页"
   },
-
   "intelligence": {
     "sort": "排序",
     "order": "顺序",
@@ -666,5 +647,53 @@
     "data2": "每条价格均可追溯至官方来源和核实时间。",
     "data3": "历史价格不可覆盖，可独立查询。",
     "exploreTitle": "浏览数据"
+  },
+  "workbench": {
+    "overview": "总览",
+    "providers": "服务商",
+    "models": "模型目录",
+    "compare": "模型比较",
+    "calculator": "成本计算器",
+    "changes": "价格变更",
+    "methodology": "数据方法",
+    "about": "关于平台",
+    "workspace": "工作区",
+    "personal": "个人",
+    "dashboard": "会员中心",
+    "admin": "管理中心",
+    "dataNote": "公开数据库记录",
+    "search": "搜索模型或服务商…",
+    "signIn": "登录",
+    "signUp": "注册",
+    "signOut": "退出",
+    "theme": "切换主题",
+    "menu": "切换菜单",
+    "footer": "可追溯官方来源的定价情报",
+    "disclaimer": "所有数字来自已发布并核实的数据库记录，每项费率均附带条件、计费单位与官方来源。",
+    "catalog": "目录覆盖",
+    "verifiedProviders": "已核实服务商",
+    "indexedModels": "已索引模型",
+    "priceVersions": "已发布价格版本",
+    "lastVerified": "最后核实",
+    "popularModels": "已发布模型费率",
+    "browseAllModels": "浏览全部模型",
+    "costTrend": "已发布价格历史",
+    "recentChanges": "最近价格变更",
+    "viewAllChanges": "查看价格历史",
+    "providerCoverage": "服务商目录",
+    "viewProviders": "查看服务商",
+    "trustTitle": "价格数据需要上下文。",
+    "trustBody": "计费单位、区域、服务层级、上下文区间与缓存条件都会影响真实 API 成本。",
+    "viewMethodology": "查看数据方法",
+    "noModels": "暂无已核实的模型。",
+    "noProviders": "暂无已核实的服务商。",
+    "modelDetail": "模型详情",
+    "providerDetail": "服务商详情",
+    "rateStructure": "价格结构",
+    "officialSource": "官方定价来源",
+    "addToCompare": "加入比较",
+    "historyTitle": "价格历史",
+    "aboutTitle": "关于平台",
+    "estimateNote": "估算基于已发布费率与你输入的假设，使用十进制精确计算。"
   }
 }

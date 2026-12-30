@@ -1,14 +1,12 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { getServerLocale, getServerT } from '@/lib/i18n-server';
 import { localizedPath } from '@/lib/i18n';
 import { listModels } from '@/lib/intelligence/queries';
 import { searchParamsToRecord } from '@/lib/intelligence/http';
 import { modelQuerySchema, PUBLIC_VERIFICATION_STATUSES } from '@/lib/intelligence/validation';
-import { FilterBar } from '@/components/intelligence/filter-bar';
-import { Pagination } from '@/components/intelligence/pagination';
-import { StatusBadge } from '@/components/intelligence/status-badge';
-import { PageHeader } from '@/components/public/page-header';
+import { getPublicPriceRows } from '@/lib/pricing/queries';
+import { ChevronDown, Filter, Search, SlidersHorizontal, Table2 } from 'lucide-react';
+import { CountPill, ModelTable, Note, PageTitle, WorkbenchPagination } from '@/components/ui-workbench/primitives';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getServerT();
@@ -31,97 +29,94 @@ export default async function ModelsPage({
   const raw = searchParamsToRecord(await searchParams);
   const parsed = modelQuerySchema.safeParse(raw);
   const q = parsed.success ? parsed.data : modelQuerySchema.parse({});
-  const page = await listModels(q, { publicOnly: true });
+  const [page, prices] = await Promise.all([
+    listModels(q, { publicOnly: true }),
+    getPublicPriceRows({ limit: 1000 })
+  ]);
   const basePath = localizedPath('/models', locale);
 
+  const ratesBySlug = new Map<string, { input?: string; output?: string; currency?: string; unit?: string }>();
+  for (const p of prices) {
+    const entry = ratesBySlug.get(p.modelSlug) ?? { currency: p.currency, unit: `${p.unitQuantity} ${p.billingUnit}` };
+    if (p.rateType === 'input_tokens') entry.input = p.amount;
+    if (p.rateType === 'output_tokens') entry.output = p.amount;
+    ratesBySlug.set(p.modelSlug, entry);
+  }
+
   return (
-    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
-      <PageHeader
-        eyebrow={t('publicHome.eyebrow')}
+    <>
+      <Note text={t('workbench.disclaimer')} linkHref="/methodology" linkLabel={t('workbench.viewMethodology')} locale={locale} />
+      <PageTitle
+        eyebrow={t('workbench.indexedModels')}
         title={t('intelligence.publicModelsTitle')}
         description={t('intelligence.publicModelsSubtitle')}
-        meta={`${t('shared.total')}: ${page.total}`}
+        action={<CountPill icon={Table2}>{page.total}</CountPill>}
       />
 
-      <FilterBar
-        action={basePath}
-        qValue={q.q}
-        searchPlaceholder={t('intelligence.searchPlaceholder')}
-        statusLabel={t('intelligence.status')}
-        statuses={PUBLIC_VERIFICATION_STATUSES.map((s) => ({ value: s, label: t(`intelligence.${s}`) }))}
-        statusValue={q.verificationStatus}
-        sortLabel={t('intelligence.sort')}
-        sorts={[
-          { value: 'modelName', label: t('intelligence.modelName') },
-          { value: 'modelId', label: t('intelligence.modelId') },
-          { value: 'lastVerifiedAt', label: t('intelligence.lastVerified') }
-        ]}
-        sortValue={q.sort}
-        orderLabel={t('intelligence.order')}
-        orders={[{ value: 'asc', label: t('intelligence.asc') }, { value: 'desc', label: t('intelligence.desc') }]}
-        orderValue={q.order}
-        perPageLabel={t('intelligence.apply')}
-        pageSize={q.pageSize}
-        applyLabel={t('intelligence.apply')}
-      />
-
-      <div className="border border-gray-200 bg-white overflow-x-auto">
-        <table className="w-full min-w-[900px] border-collapse text-left text-[13px]">
-          <thead>
-            <tr className="border-b border-gray-200 bg-gray-50 text-[11px] uppercase tracking-wider text-gray-600">
-              <th className="px-3 py-2.5 font-semibold">{t('intelligence.modelName')}</th>
-              <th className="px-3 py-2.5 font-semibold">{t('intelligence.supplier')}</th>
-              <th className="px-3 py-2.5 font-semibold">{t('intelligence.modality')}</th>
-              <th className="px-3 py-2.5 font-semibold text-right">{t('intelligence.contextWindow')}</th>
-              <th className="px-3 py-2.5 font-semibold">{t('pricingIntel.sourceUrl')}</th>
-              <th className="px-3 py-2.5 font-semibold">{t('pricingIntel.verifiedAt')}</th>
-              <th className="px-3 py-2.5 font-semibold">{t('intelligence.status')}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
-            {page.rows.map((row) => (
-              <tr key={row.id} className="align-top hover:bg-gray-50/70">
-                <td className="px-3 py-2.5">
-                  <Link href={localizedPath(`/models/${row.slug}`, locale)} className="font-medium text-gray-900 hover:text-orange-700">
-                    {row.modelName}
-                  </Link>
-                  <div className="font-mono text-[11px] text-gray-400">{row.modelId}</div>
-                </td>
-                <td className="px-3 py-2.5">
-                  <Link href={localizedPath(`/providers/${row.supplierSlug}`, locale)} className="text-xs text-orange-700 hover:underline">
-                    {row.supplierName}
-                  </Link>
-                </td>
-                <td className="px-3 py-2.5 text-xs text-gray-600">{row.modality ?? '—'}</td>
-                <td className="px-3 py-2.5 text-right font-mono tabular-nums text-xs text-gray-600">{row.contextWindow ?? '—'}</td>
-                <td className="px-3 py-2.5">
-                  {row.sourceUrl ? (
-                    <a href={row.sourceUrl} target="_blank" rel="noopener noreferrer" className="block max-w-[220px] truncate text-xs text-orange-700 hover:underline" title={row.sourceUrl}>
-                      {row.sourceUrl}
-                    </a>
-                  ) : <span className="text-xs text-gray-400">—</span>}
-                </td>
-                <td className="px-3 py-2.5 font-mono text-xs text-gray-600 whitespace-nowrap">
-                  {row.lastVerifiedAt ? new Date(row.lastVerifiedAt).toISOString().slice(0, 10) : '—'}
-                </td>
-                <td className="px-3 py-2.5"><StatusBadge status={row.verificationStatus} label={t(`intelligence.${row.verificationStatus}`)} /></td>
-              </tr>
+      <form method="GET" action={basePath} className="filter-toolbar">
+        <label className="filter-search">
+          <Search size={15} />
+          <input aria-label={t('intelligence.searchPlaceholder')} name="q" defaultValue={q.q} placeholder={t('intelligence.searchPlaceholder')} />
+        </label>
+        <label className="filter-select">
+          <Filter size={14} />
+          <select aria-label={t('intelligence.status')} name="verificationStatus" defaultValue={q.verificationStatus ?? ''}>
+            <option value="">{t('shared.all')}</option>
+            {PUBLIC_VERIFICATION_STATUSES.map((s) => (
+              <option key={s} value={s}>{t(`intelligence.${s}`)}</option>
             ))}
-            {page.rows.length === 0 && (
-              <tr><td colSpan={7} className="px-3 py-10 text-center text-sm text-gray-500">{t('intelligence.empty')}</td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+          </select>
+          <ChevronDown size={13} />
+        </label>
+        <label className="filter-select">
+          <SlidersHorizontal size={14} />
+          <select aria-label={t('intelligence.sort')} name="sort" defaultValue={q.sort}>
+            <option value="modelName">{t('intelligence.modelName')}</option>
+            <option value="modelId">{t('intelligence.modelId')}</option>
+            <option value="lastVerifiedAt">{t('intelligence.lastVerified')}</option>
+          </select>
+          <ChevronDown size={13} />
+        </label>
+        <label className="filter-select">
+          <select aria-label={t('intelligence.order')} name="order" defaultValue={q.order}>
+            <option value="asc">{t('intelligence.asc')}</option>
+            <option value="desc">{t('intelligence.desc')}</option>
+          </select>
+          <ChevronDown size={13} />
+        </label>
+        <button type="submit" className="btn-secondary">{t('intelligence.apply')}</button>
+      </form>
 
-      <Pagination
-        basePath={basePath}
-        query={raw}
-        page={page.page}
-        totalPages={page.totalPages}
-        prevLabel={t('pagination.prev')}
-        nextLabel={t('pagination.next')}
-      />
-    </main>
+      <div className="panel model-panel">
+        <ModelTable
+          locale={locale}
+          emptyLabel={t('workbench.noModels')}
+          items={page.rows.map((m) => ({
+            slug: m.slug,
+            name: m.modelName,
+            modelId: m.modelId,
+            providerName: m.supplierName,
+            providerSlug: m.supplierSlug,
+            ...(ratesBySlug.get(m.slug) ?? {}),
+            contextWindow: m.contextWindow,
+            status: m.modelStatus,
+            verifiedAt: m.lastVerifiedAt ? new Date(m.lastVerifiedAt).toISOString().slice(0, 10) : null,
+            sourceUrl: m.sourceUrl
+          }))}
+        />
+        <div className="table-footer">
+          <span>{page.total} {t('intelligence.models')}</span>
+          <WorkbenchPagination
+            basePath={basePath}
+            query={raw}
+            page={page.page}
+            totalPages={page.totalPages}
+            prevLabel={t('pagination.prev')}
+            nextLabel={t('pagination.next')}
+          />
+        </div>
+      </div>
+      <p className="footnote">{t('publicHome.priceTableNote')}</p>
+    </>
   );
 }

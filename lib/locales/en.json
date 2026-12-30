@@ -2,7 +2,6 @@
   "app": {
     "announcementDefault": "New: OAuth sign-in and multi-language support are here!"
   },
-
   "nav": {
     "dashboard": "Dashboard",
     "team": "Team",
@@ -23,7 +22,6 @@
     "switchToLight": "Switch to light mode",
     "switchToDark": "Switch to dark mode"
   },
-
   "adminNav": {
     "overview": "Overview",
     "users": "Users",
@@ -38,7 +36,6 @@
     "monitoring": "Monitoring",
     "reviews": "Review Queue"
   },
-
   "auth": {
     "signInTitle": "Sign in",
     "signUpTitle": "Create your account",
@@ -74,7 +71,6 @@
     "signInToExisting": "Sign in to existing account",
     "signInToYourAccount": "Sign in to your account"
   },
-
   "dashboard": {
     "headline": "Welcome to your workspace",
     "subheadline": "Manage your team, subscriptions, and billing all in one place.",
@@ -111,7 +107,6 @@
     "enterPassword": "Enter your password",
     "role": "Role"
   },
-
   "activity": {
     "title": "Activity log",
     "subtitle": "Recent actions in your account.",
@@ -134,7 +129,6 @@
     "createdTeam": "You created a new team",
     "fromIp": "from IP {ip}"
   },
-
   "general": {
     "title": "General settings",
     "subtitle": "Manage your profile and account preferences.",
@@ -147,7 +141,6 @@
     "accountInfo": "Account information",
     "accountUpdated": "Account updated successfully."
   },
-
   "security": {
     "title": "Security",
     "subtitle": "Manage your password and account security.",
@@ -171,7 +164,6 @@
     "incorrectPasswordDelete": "Incorrect password. Account deletion failed.",
     "passwordRequiredToDelete": "Password is required to delete your account."
   },
-
   "pricing": {
     "title": "Pricing",
     "subtitle": "Choose a plan that fits your needs.",
@@ -192,7 +184,6 @@
     "noStripePrice": "This plan has no Stripe price attached yet.",
     "getStarted": "Get started"
   },
-
   "adminOverview": {
     "title": "Admin overview",
     "users": "Users",
@@ -219,7 +210,6 @@
     "stripeEmpty": "Nothing returned from Stripe. Add a secret key and use the Orders page to sync.",
     "noTeamLabel": "no team"
   },
-
   "adminUsers": {
     "title": "Users",
     "subtitle": "Manage all registered users.",
@@ -248,7 +238,6 @@
     "team": "Team",
     "accountsCount": "{n} account(s)"
   },
-
   "adminTeams": {
     "title": "Teams",
     "subtitle": "Manage all teams and their subscriptions.",
@@ -278,7 +267,6 @@
     "incomplete": "incomplete",
     "teamsCount": "{n} team(s)"
   },
-
   "adminTeamDetail": {
     "title": "Team detail",
     "info": "Team info",
@@ -300,7 +288,6 @@
     "owner": "owner",
     "notFoundLabel": "Team #{id} not found."
   },
-
   "adminPlans": {
     "title": "Plans",
     "subtitle": "Manage pricing plans. Changes sync to Stripe automatically.",
@@ -337,7 +324,6 @@
     "stripeSyncTitle": "Stripe sync",
     "stripeSyncDesc": "Price changes (amount, currency, interval, trial days) auto-create a new Stripe Price object under this plan's Stripe Product. Name / description / features update the existing Stripe Product in place."
   },
-
   "adminOrders": {
     "title": "Orders & Subscriptions",
     "subtitle": "Stripe data pulled in real-time.",
@@ -382,7 +368,6 @@
     "billingManual": "Manual",
     "billingUpcoming": "Upcoming"
   },
-
   "adminSettings": {
     "title": "Settings",
     "subtitle": "Configure site and homepage.",
@@ -421,7 +406,6 @@
     "stripeNotConfiguredDesc": "Set STRIPE_SECRET_KEY to enable Stripe features.",
     "homepageSeoHint": "Controls the HTML <title> and <meta> tags on the landing page."
   },
-
   "team": {
     "notMember": "User is not part of a team.",
     "onlyOwnerCanRemove": "Only team owners can remove members.",
@@ -431,7 +415,6 @@
     "inviteAlreadySent": "An invitation has already been sent to this email.",
     "inviteSent": "Invitation sent successfully."
   },
-
   "shared": {
     "loading": "Loading...",
     "savingNow": "Saving...",
@@ -456,7 +439,6 @@
     "syncing": "Syncing...",
     "updating": "Updating..."
   },
-
   "pagination": {
     "prev": "Prev",
     "next": "Next",
@@ -464,7 +446,6 @@
     "results": "{total} results",
     "perPage": "per page"
   },
-
   "intelligence": {
     "sort": "Sort",
     "order": "Order",
@@ -666,5 +647,53 @@
     "data2": "Every price traces to an official source and verification time.",
     "data3": "Historical prices are immutable and separately queryable.",
     "exploreTitle": "Explore the data"
+  },
+  "workbench": {
+    "overview": "Overview",
+    "providers": "Providers",
+    "models": "Models",
+    "compare": "Compare",
+    "calculator": "Calculator",
+    "changes": "Changes",
+    "methodology": "Methodology",
+    "about": "About",
+    "workspace": "Workspace",
+    "personal": "Personal",
+    "dashboard": "Dashboard",
+    "admin": "Admin Panel",
+    "dataNote": "Public database records",
+    "search": "Search models or providers...",
+    "signIn": "Sign in",
+    "signUp": "Sign up",
+    "signOut": "Sign out",
+    "theme": "Toggle theme",
+    "menu": "Toggle menu",
+    "footer": "Official-source-linked pricing intelligence",
+    "disclaimer": "Figures come from published verified records. Conditions, billing units and official sources are shown with every rate.",
+    "catalog": "Catalog coverage",
+    "verifiedProviders": "Verified providers",
+    "indexedModels": "Indexed models",
+    "priceVersions": "Published price versions",
+    "lastVerified": "Last verified",
+    "popularModels": "Published model rates",
+    "browseAllModels": "Browse all models",
+    "costTrend": "Published price history",
+    "recentChanges": "Recent price changes",
+    "viewAllChanges": "View price history",
+    "providerCoverage": "Provider directory",
+    "viewProviders": "View providers",
+    "trustTitle": "Pricing data needs context.",
+    "trustBody": "Billing unit, region, service tier, context band and cache conditions all affect the real API cost.",
+    "viewMethodology": "View methodology",
+    "noModels": "No verified models available yet.",
+    "noProviders": "No verified providers available yet.",
+    "modelDetail": "Model detail",
+    "providerDetail": "Provider detail",
+    "rateStructure": "Rate structure",
+    "officialSource": "Official pricing source",
+    "addToCompare": "Compare",
+    "historyTitle": "Price history",
+    "aboutTitle": "About the platform",
+    "estimateNote": "Estimates are decimal calculations based on published rates and your stated assumptions."
   }
 }
