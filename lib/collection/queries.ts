@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, count, desc, eq, sql } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
 import {
   aiChangeCandidates,
@@ -89,8 +89,9 @@ export async function getSnapshotById(id: number) {
   return row ?? null;
 }
 
-export async function listReviewLogs(options: { candidateId?: number; limit?: number } = {}) {
+export async function listReviewLogs(options: { candidateId?: number; limit?: number; offset?: number } = {}) {
   const limit = Math.min(Math.max(options.limit ?? 50, 1), 100);
+  const offset = Math.max(options.offset ?? 0, 0);
   const rows = await db
     .select({
       id: aiReviewLogs.id,
@@ -104,8 +105,39 @@ export async function listReviewLogs(options: { candidateId?: number; limit?: nu
     .from(aiReviewLogs)
     .where(options.candidateId ? eq(aiReviewLogs.candidateId, options.candidateId) : undefined)
     .orderBy(desc(aiReviewLogs.createdAt), desc(aiReviewLogs.id))
-    .limit(limit);
+    .limit(limit)
+    .offset(offset);
   return rows;
+}
+
+export async function listReviewLogsPage(options: {
+  candidateId?: number;
+  page?: number;
+  pageSize?: number;
+} = {}) {
+  const pageSize = Math.min(Math.max(options.pageSize ?? 10, 1), 100);
+  const page = Math.max(options.page ?? 1, 1);
+  const where = options.candidateId ? eq(aiReviewLogs.candidateId, options.candidateId) : undefined;
+  const [totalRows, rows] = await Promise.all([
+    db.select({ value: count() }).from(aiReviewLogs).where(where),
+    db
+      .select({
+        id: aiReviewLogs.id,
+        candidateId: aiReviewLogs.candidateId,
+        reviewerUserId: aiReviewLogs.reviewerUserId,
+        decision: aiReviewLogs.decision,
+        reason: aiReviewLogs.reason,
+        resultingPriceVersionId: aiReviewLogs.resultingPriceVersionId,
+        createdAt: aiReviewLogs.createdAt
+      })
+      .from(aiReviewLogs)
+      .where(where)
+      .orderBy(desc(aiReviewLogs.createdAt), desc(aiReviewLogs.id))
+      .limit(pageSize)
+      .offset((page - 1) * pageSize)
+  ]);
+  const total = totalRows[0]?.value ?? 0;
+  return { rows, total, page, pageSize, totalPages: Math.max(1, Math.ceil(total / pageSize)) };
 }
 
 export async function getCollectionOverview() {

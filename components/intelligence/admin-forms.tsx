@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -43,7 +43,8 @@ function StatusOptions() {
 }
 
 export function SupplierForm({
-  supplier
+  supplier,
+  onSuccess
 }: {
   supplier?: {
     id: number;
@@ -57,8 +58,12 @@ export function SupplierForm({
     verificationStatus: string;
     lastVerifiedAt: string | Date | null;
   };
+  onSuccess?: () => void;
 }) {
   const [state, action, pending] = useActionState<State, FormData>(saveSupplierAction, {});
+  useEffect(() => {
+    if (state.success) onSuccess?.();
+  }, [state.success, onSuccess]);
   return (
     <form action={action} className="space-y-3">
       {supplier && <input type="hidden" name="id" value={supplier.id} />}
@@ -113,7 +118,8 @@ export function SupplierForm({
 
 export function ModelForm({
   model,
-  suppliers
+  suppliers,
+  onSuccess
 }: {
   model?: {
     id: number;
@@ -131,8 +137,12 @@ export function ModelForm({
     lastVerifiedAt: string | Date | null;
   };
   suppliers: { id: number; name: string }[];
+  onSuccess?: () => void;
 }) {
   const [state, action, pending] = useActionState<State, FormData>(saveModelAction, {});
+  useEffect(() => {
+    if (state.success) onSuccess?.();
+  }, [state.success, onSuccess]);
   return (
     <form action={action} className="space-y-3">
       {model && <input type="hidden" name="id" value={model.id} />}
@@ -208,7 +218,8 @@ export function ModelForm({
 
 export function SourceForm({
   source,
-  suppliers
+  suppliers,
+  onSuccess
 }: {
   source?: {
     id: number;
@@ -220,8 +231,12 @@ export function SourceForm({
     fetchIntervalSeconds: number;
   };
   suppliers: { id: number; name: string }[];
+  onSuccess?: () => void;
 }) {
   const [state, action, pending] = useActionState<State, FormData>(saveSourceAction, {});
+  useEffect(() => {
+    if (state.success) onSuccess?.();
+  }, [state.success, onSuccess]);
   return (
     <form action={action} className="space-y-3">
       {source && <input type="hidden" name="id" value={source.id} />}

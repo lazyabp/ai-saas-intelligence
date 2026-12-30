@@ -34,7 +34,8 @@
     "prices": "价格",
     "sources": "来源",
     "monitoring": "监控",
-    "reviews": "审核队列"
+    "reviews": "审核队列",
+    "reviewLogs": "审核日志"
   },
   "auth": {
     "signInTitle": "登录",
@@ -505,7 +506,16 @@
     "documentation": "文档",
     "verifiedHint": "种子数据不会自动标记为已核实；已核实记录必须提供官方来源 URL，仅已核实或已废弃记录对外公开。",
     "allStatuses": "全部状态",
-    "detail": "详情"
+    "detail": "详情",
+    "edit": "编辑",
+    "createProvider": "创建供应商",
+    "editProvider": "编辑供应商",
+    "createModel": "创建模型",
+    "editModel": "编辑模型",
+    "createSource": "创建官方来源",
+    "editSource": "编辑官方来源",
+    "unverified": "未核实",
+    "published": "已发布"
   },
   "pricingIntel": {
     "adminTitle": "价格版本",

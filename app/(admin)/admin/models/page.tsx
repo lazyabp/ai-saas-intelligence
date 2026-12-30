@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { requireAdmin } from '@/lib/auth/middleware';
 import { t } from '@/lib/i18n';
 import { listModels, listSuppliers } from '@/lib/intelligence/queries';
@@ -8,7 +8,8 @@ import { modelQuerySchema, VERIFICATION_STATUSES } from '@/lib/intelligence/vali
 import { FilterBar } from '@/components/intelligence/filter-bar';
 import { Pagination } from '@/components/intelligence/pagination';
 import { StatusBadge } from '@/components/intelligence/status-badge';
-import { DeleteActionForm, ModelForm } from '@/components/intelligence/admin-forms';
+import { DeleteActionForm } from '@/components/intelligence/admin-forms';
+import { ModelDialog } from '@/components/intelligence/model-dialog';
 
 const PAGE_SIZE = 50;
 
@@ -28,17 +29,13 @@ export default async function AdminModelsPage({
 
   return (
     <section className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-medium mb-1">{t('intelligence.adminModelsTitle')}</h1>
-        <p className="text-sm text-gray-600">{t('intelligence.adminModelsSubtitle')}</p>
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <h1 className="text-2xl font-medium mb-1">{t('intelligence.adminModelsTitle')}</h1>
+          <p className="text-sm text-gray-600">{t('intelligence.adminModelsSubtitle')}</p>
+        </div>
+        <ModelDialog suppliers={allSuppliers.rows.map((s) => ({ id: s.id, name: s.name }))} />
       </div>
-
-      <Card>
-        <CardHeader><CardTitle className="text-base">{t('intelligence.create')}</CardTitle></CardHeader>
-        <CardContent>
-          <ModelForm suppliers={allSuppliers.rows.map((s) => ({ id: s.id, name: s.name }))} />
-        </CardContent>
-      </Card>
 
       <FilterBar
         qValue={q.q}
@@ -101,6 +98,14 @@ export default async function AdminModelsPage({
                   </td>
                   <td className="px-4 py-2">
                     <div className="flex justify-end gap-2">
+                      <ModelDialog
+                        model={{
+                          ...row,
+                          inputModalities: Array.isArray(row.inputModalities) ? row.inputModalities.map(String) : String(row.inputModalities ?? ''),
+                          outputModalities: Array.isArray(row.outputModalities) ? row.outputModalities.map(String) : String(row.outputModalities ?? '')
+                        }}
+                        suppliers={allSuppliers.rows.map((s) => ({ id: s.id, name: s.name }))}
+                      />
                       <Link href={`/admin/models/${row.id}`}>
                         <span className="rounded-md border border-gray-200 px-2.5 py-1 text-xs hover:bg-gray-100">
                           {t('intelligence.viewDetail')}

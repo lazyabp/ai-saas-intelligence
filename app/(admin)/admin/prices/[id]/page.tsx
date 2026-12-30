@@ -6,7 +6,7 @@ import { t } from '@/lib/i18n';
 import { listSources } from '@/lib/intelligence/queries';
 import { sourceQuerySchema } from '@/lib/intelligence/validation';
 import { getPriceById, listPriceHistory } from '@/lib/pricing/queries';
-import { PublishPriceForm } from '@/components/pricing/admin-forms';
+import { PublishPriceDialog } from '@/components/pricing/publish-price-dialog';
 
 export default async function AdminPriceDetailPage({
   params
@@ -41,9 +41,14 @@ export default async function AdminPriceDetailPage({
             {t('pricingIntel.model')} #{price.modelId} · {t('pricingIntel.supplier')} #{price.supplierId}
           </p>
         </div>
-        <Link href="/admin/prices" className="text-sm text-orange-600 hover:underline">
-          {t('pricingIntel.backToPrices')}
-        </Link>
+        <div className="flex items-center gap-4">
+          {price.effectiveTo === null && price.publicationStatus === 'published' && (
+            <PublishPriceDialog price={price} sources={sourceOptions} variant="default" />
+          )}
+          <Link href="/admin/prices" className="text-sm text-orange-600 hover:underline">
+            {t('pricingIntel.backToPrices')}
+          </Link>
+        </div>
       </div>
 
       <Card>
@@ -61,15 +66,6 @@ export default async function AdminPriceDetailPage({
           {price.changeReason && <div className="sm:col-span-2"><span className="text-gray-500">{t('pricingIntel.changeReason')}: </span>{price.changeReason}</div>}
         </CardContent>
       </Card>
-
-      {price.effectiveTo === null && price.publicationStatus === 'published' && (
-        <Card>
-          <CardHeader><CardTitle className="text-base">{t('pricingIntel.publishChange')}</CardTitle></CardHeader>
-          <CardContent>
-            <PublishPriceForm price={price} sources={sourceOptions} />
-          </CardContent>
-        </Card>
-      )}
 
       <Card>
         <CardHeader><CardTitle className="text-base">{t('pricingIntel.history')}</CardTitle></CardHeader>

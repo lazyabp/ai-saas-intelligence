@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -26,12 +26,17 @@ function Message({ state }: { state: State }) {
 
 export function PriceForm({
   models,
-  sources
+  sources,
+  onSuccess
 }: {
   models: { id: number; label: string }[];
   sources: { id: number; label: string }[];
+  onSuccess?: () => void;
 }) {
   const [state, action, pending] = useActionState<State, FormData>(createPriceAction, {});
+  useEffect(() => {
+    if (state.success) onSuccess?.();
+  }, [state.success, onSuccess]);
 
   return (
     <form action={action} className="space-y-4">
@@ -125,12 +130,17 @@ export function PriceForm({
 
 export function PublishPriceForm({
   price,
-  sources
+  sources,
+  onSuccess
 }: {
   price: PriceRate;
   sources: { id: number; label: string }[];
+  onSuccess?: () => void;
 }) {
   const [state, action, pending] = useActionState<State, FormData>(publishPriceChangeAction, {});
+  useEffect(() => {
+    if (state.success) onSuccess?.();
+  }, [state.success, onSuccess]);
   const defaultConditions = JSON.stringify(price.conditions);
 
   return (

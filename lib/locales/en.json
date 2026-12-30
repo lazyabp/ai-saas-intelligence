@@ -34,7 +34,8 @@
     "prices": "Prices",
     "sources": "Sources",
     "monitoring": "Monitoring",
-    "reviews": "Review Queue"
+    "reviews": "Review Queue",
+    "reviewLogs": "Review Logs"
   },
   "auth": {
     "signInTitle": "Sign in",
@@ -505,7 +506,16 @@
     "documentation": "Documentation",
     "verifiedHint": "Seed data is never auto-verified. Verified records require an official source URL; only verified or deprecated records appear publicly.",
     "allStatuses": "All statuses",
-    "detail": "Detail"
+    "detail": "Detail",
+    "edit": "Edit",
+    "createProvider": "Create provider",
+    "editProvider": "Edit provider",
+    "createModel": "Create model",
+    "editModel": "Edit model",
+    "createSource": "Create official source",
+    "editSource": "Edit official source",
+    "unverified": "Unverified",
+    "published": "Published"
   },
   "pricingIntel": {
     "adminTitle": "Pricing versions",

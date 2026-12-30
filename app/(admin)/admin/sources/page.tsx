@@ -1,4 +1,4 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { requireAdmin } from '@/lib/auth/middleware';
 import { t } from '@/lib/i18n';
 import { listSources, listSuppliers } from '@/lib/intelligence/queries';
@@ -6,7 +6,8 @@ import { searchParamsToRecord } from '@/lib/intelligence/http';
 import { sourceQuerySchema } from '@/lib/intelligence/validation';
 import { FilterBar } from '@/components/intelligence/filter-bar';
 import { Pagination } from '@/components/intelligence/pagination';
-import { DeleteActionForm, SourceForm } from '@/components/intelligence/admin-forms';
+import { DeleteActionForm } from '@/components/intelligence/admin-forms';
+import { SourceDialog } from '@/components/intelligence/source-dialog';
 
 export default async function AdminSourcesPage({
   searchParams
@@ -24,17 +25,13 @@ export default async function AdminSourcesPage({
 
   return (
     <section className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-medium mb-1">{t('intelligence.adminSourcesTitle')}</h1>
-        <p className="text-sm text-gray-600">{t('intelligence.adminSourcesSubtitle')}</p>
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <h1 className="text-2xl font-medium mb-1">{t('intelligence.adminSourcesTitle')}</h1>
+          <p className="text-sm text-gray-600">{t('intelligence.adminSourcesSubtitle')}</p>
+        </div>
+        <SourceDialog suppliers={allSuppliers.rows.map((s) => ({ id: s.id, name: s.name }))} />
       </div>
-
-      <Card>
-        <CardHeader><CardTitle className="text-base">{t('intelligence.create')}</CardTitle></CardHeader>
-        <CardContent>
-          <SourceForm suppliers={allSuppliers.rows.map((s) => ({ id: s.id, name: s.name }))} />
-        </CardContent>
-      </Card>
 
       <FilterBar
         qValue={q.q}
@@ -79,7 +76,15 @@ export default async function AdminSourcesPage({
                   <td className="px-4 py-2">{row.supplierName}</td>
                   <td className="px-4 py-2"><a href={row.url} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline break-all">{row.url}</a></td>
                   <td className="px-4 py-2 text-gray-600">{row.sourceType}</td>
-                  <td className="px-4 py-2"><div className="flex justify-end"><DeleteActionForm id={row.id} kind="source" /></div></td>
+                  <td className="px-4 py-2">
+                    <div className="flex justify-end gap-2">
+                      <SourceDialog
+                        source={row}
+                        suppliers={allSuppliers.rows.map((s) => ({ id: s.id, name: s.name }))}
+                      />
+                      <DeleteActionForm id={row.id} kind="source" />
+                    </div>
+                  </td>
                 </tr>
               ))}
               {page.rows.length === 0 && (

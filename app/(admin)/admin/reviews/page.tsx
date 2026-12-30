@@ -4,11 +4,13 @@ import { requireAdmin } from '@/lib/auth/middleware';
 import { t } from '@/lib/i18n';
 import { listModels, listSuppliers } from '@/lib/intelligence/queries';
 import { searchParamsToRecord } from '@/lib/intelligence/http';
-import { listReviewQueue } from '@/lib/collection/review-state';
-import { listReviewLogs } from '@/lib/collection/queries';
+import { listReviewQueuePage } from '@/lib/collection/review-state';
 import { ReviewDecisionForm } from '@/components/collection/admin-forms';
+import { Pagination } from '@/components/intelligence/pagination';
 
 export const dynamic = 'force-dynamic';
+
+const PAGE_SIZE = 10;
 
 type ProposedPrice = {
   rawModelId?: string;
@@ -21,10 +23,9 @@ type ProposedPrice = {
   sourceUrl?: string;
 };
 
-function fmtDate(value: Date | string | null): string {
-  if (!value) return '-';
-  const d = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(d.getTime()) ? '-' : d.toISOString().replace('T', ' ').slice(0, 19);
+function parsePage(value: string | undefined): number {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : 1;
 }
 
 export default async function AdminReviewsPage({
@@ -37,9 +38,9 @@ export default async function AdminReviewsPage({
   const status = ['pending', 'approved', 'rejected'].includes(q.status ?? '')
     ? q.status
     : 'pending';
-  const [candidates, logs, suppliers, models] = await Promise.all([
-    listReviewQueue({ status, limit: 100 }),
-    listReviewLogs({ limit: 50 }),
+  const page = parsePage(q.page);
+  const [queue, suppliers, models] = await Promise.all([
+    listReviewQueuePage({ status, page, pageSize: PAGE_SIZE }),
     listSuppliers({ q: '', sort: 'name', order: 'asc', page: 1, pageSize: 50 }),
     listModels({ q: '', sort: 'modelName', order: 'asc', page: 1, pageSize: 100 })
   ]);
@@ -78,13 +79,15 @@ export default async function AdminReviewsPage({
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Change candidates ({status})</CardTitle>
+          <CardTitle className="text-base">
+            Change candidates ({status}) · {queue.total}
+          </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          {candidates.length === 0 && (
+          {queue.rows.length === 0 && (
             <p className="text-sm text-gray-500">No {status} candidates.</p>
           )}
-          {candidates.map((c) => {
+          {queue.rows.map((c) => {
             const price = (c.proposedPrice ?? {}) as ProposedPrice;
             return (
               <div key={c.id} className="border border-gray-200 rounded-md p-4 space-y-2">
@@ -125,42 +128,14 @@ export default async function AdminReviewsPage({
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Review logs</CardTitle>
-        </CardHeader>
-        <CardContent className="overflow-x-auto">
-          <table className="w-full text-xs border-collapse">
-            <thead>
-              <tr className="border-b border-gray-200 text-left text-gray-600">
-                <th className="py-2 pr-3">ID</th>
-                <th className="py-2 pr-3">Candidate</th>
-                <th className="py-2 pr-3">Decision</th>
-                <th className="py-2 pr-3">Price version</th>
-                <th className="py-2 pr-3">Reviewer</th>
-                <th className="py-2 pr-3">Created</th>
-                <th className="py-2">Reason</th>
-              </tr>
-            </thead>
-            <tbody>
-              {logs.length === 0 && (
-                <tr><td colSpan={7} className="py-4 text-gray-500">No review logs yet.</td></tr>
-              )}
-              {logs.map((log) => (
-                <tr key={log.id} className="border-b border-gray-100">
-                  <td className="py-2 pr-3 font-mono">{log.id}</td>
-                  <td className="py-2 pr-3 font-mono">#{log.candidateId}</td>
-                  <td className="py-2 pr-3">{log.decision}</td>
-                  <td className="py-2 pr-3 font-mono">{log.resultingPriceVersionId ?? '-'}</td>
-                  <td className="py-2 pr-3 font-mono">#{log.reviewerUserId}</td>
-                  <td className="py-2 pr-3 font-mono">{fmtDate(log.createdAt)}</td>
-                  <td className="py-2 text-gray-600">{log.reason ?? '-'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </CardContent>
-      </Card>
+      <Pagination
+        basePath="/admin/reviews"
+        query={{ status }}
+        page={queue.page}
+        totalPages={queue.totalPages}
+        prevLabel={t('pagination.prev')}
+        nextLabel={t('pagination.next')}
+      />
     </section>
   );
 }

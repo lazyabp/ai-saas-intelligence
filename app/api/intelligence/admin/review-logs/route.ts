@@ -16,7 +16,13 @@ export async function GET(request: Request) {
   try {
     await requireAdminApi();
     const q = parseQuery(request.url);
-    return jsonOk(await listReviewLogs({ candidateId: optionalInt(q.candidateId) }));
+    return jsonOk(
+      await listReviewLogs({
+        candidateId: optionalInt(q.candidateId),
+        limit: optionalInt(q.limit),
+        offset: optionalInt(q.offset)
+      })
+    );
   } catch (err) {
     return jsonError(err);
   }

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { requireAdmin } from '@/lib/auth/middleware';
 import { t } from '@/lib/i18n';
 import { listSuppliers } from '@/lib/intelligence/queries';
@@ -8,7 +8,8 @@ import { supplierQuerySchema, VERIFICATION_STATUSES } from '@/lib/intelligence/v
 import { FilterBar } from '@/components/intelligence/filter-bar';
 import { Pagination } from '@/components/intelligence/pagination';
 import { StatusBadge } from '@/components/intelligence/status-badge';
-import { DeleteActionForm, SupplierForm } from '@/components/intelligence/admin-forms';
+import { DeleteActionForm } from '@/components/intelligence/admin-forms';
+import { SupplierDialog } from '@/components/intelligence/supplier-dialog';
 
 export default async function AdminProvidersPage({
   searchParams
@@ -23,19 +24,13 @@ export default async function AdminProvidersPage({
 
   return (
     <section className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-medium mb-1">{t('intelligence.adminProvidersTitle')}</h1>
-        <p className="text-sm text-gray-600">{t('intelligence.adminProvidersSubtitle')}</p>
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <h1 className="text-2xl font-medium mb-1">{t('intelligence.adminProvidersTitle')}</h1>
+          <p className="text-sm text-gray-600">{t('intelligence.adminProvidersSubtitle')}</p>
+        </div>
+        <SupplierDialog />
       </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t('intelligence.create')}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <SupplierForm />
-        </CardContent>
-      </Card>
 
       <FilterBar
         qValue={q.q}
@@ -92,6 +87,14 @@ export default async function AdminProvidersPage({
                   </td>
                   <td className="px-4 py-2">
                     <div className="flex justify-end gap-2">
+                      <SupplierDialog
+                        supplier={{
+                          ...row,
+                          supportedModalities: Array.isArray(row.supportedModalities)
+                            ? row.supportedModalities.map(String)
+                            : String(row.supportedModalities ?? '')
+                        }}
+                      />
                       <Link href={`/admin/providers/${row.id}`}>
                         <span className="rounded-md border border-gray-200 px-2.5 py-1 text-xs hover:bg-gray-100">
                           {t('intelligence.viewDetail')}

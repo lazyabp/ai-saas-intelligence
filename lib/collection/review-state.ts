@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, count, eq, isNull, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { db } from '@/lib/db/drizzle';
@@ -293,4 +293,30 @@ export async function listReviewQueue(options: {
     .limit(limit)
     .offset(offset);
   return rows;
+}
+
+export async function listReviewQueuePage(options: {
+  status?: string;
+  supplierId?: number;
+  page?: number;
+  pageSize?: number;
+}) {
+  const pageSize = Math.min(Math.max(options.pageSize ?? 10, 1), 100);
+  const page = Math.max(options.page ?? 1, 1);
+  const conditions = [];
+  if (options.status) conditions.push(eq(aiChangeCandidates.status, options.status));
+  if (options.supplierId) conditions.push(eq(aiChangeCandidates.supplierId, options.supplierId));
+  const where = conditions.length ? and(...conditions) : undefined;
+  const [totalRows, rows] = await Promise.all([
+    db.select({ value: count() }).from(aiChangeCandidates).where(where),
+    db
+      .select()
+      .from(aiChangeCandidates)
+      .where(where)
+      .orderBy(sql`${aiChangeCandidates.createdAt} DESC`, sql`${aiChangeCandidates.id} DESC`)
+      .limit(pageSize)
+      .offset((page - 1) * pageSize)
+  ]);
+  const total = totalRows[0]?.value ?? 0;
+  return { rows, total, page, pageSize, totalPages: Math.max(1, Math.ceil(total / pageSize)) };
 }

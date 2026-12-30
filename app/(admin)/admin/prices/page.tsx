@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { requireAdmin } from '@/lib/auth/middleware';
 import { t } from '@/lib/i18n';
 import { listModels, listSources } from '@/lib/intelligence/queries';
@@ -8,7 +8,9 @@ import { modelQuerySchema, sourceQuerySchema } from '@/lib/intelligence/validati
 import { listPrices } from '@/lib/pricing/queries';
 import { RATE_TYPES } from '@/lib/pricing/domain';
 import { priceQuerySchema } from '@/lib/pricing/validation';
-import { PriceForm } from '@/components/pricing/admin-forms';
+import { PriceDialog } from '@/components/pricing/price-dialog';
+import { PublishPriceDialog } from '@/components/pricing/publish-price-dialog';
+import { StatusBadge } from '@/components/intelligence/status-badge';
 
 export default async function AdminPricesPage({
   searchParams
@@ -35,19 +37,13 @@ export default async function AdminPricesPage({
 
   return (
     <section className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-medium mb-1">{t('pricingIntel.adminTitle')}</h1>
-        <p className="text-sm text-gray-600">{t('pricingIntel.adminSubtitle')}</p>
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <h1 className="text-2xl font-medium mb-1">{t('pricingIntel.adminTitle')}</h1>
+          <p className="text-sm text-gray-600">{t('pricingIntel.adminSubtitle')}</p>
+        </div>
+        <PriceDialog models={modelOptions} sources={sourceOptions} />
       </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t('pricingIntel.create')}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <PriceForm models={modelOptions} sources={sourceOptions} />
-        </CardContent>
-      </Card>
 
       <form method="GET" className="flex flex-wrap items-end gap-3">
         <div className="space-y-1">
@@ -83,7 +79,8 @@ export default async function AdminPricesPage({
                 <th className="px-4 py-2 font-medium">{t('pricingIntel.model')}</th>
                 <th className="px-4 py-2 font-medium">{t('pricingIntel.rateType')}</th>
                 <th className="px-4 py-2 font-medium">{t('pricingIntel.amount')}</th>
-                <th className="px-4 py-2 font-medium">{t('pricingIntel.conditions')}</th>
+                <th className="px-4 py-2 font-medium">{t('intelligence.status')}</th>
+                <th className="px-4 py-2 font-medium">{t('pricingIntel.publication')}</th>
                 <th className="px-4 py-2 font-medium">{t('pricingIntel.verifiedAt')}</th>
                 <th className="px-4 py-2 font-medium text-right">{t('shared.actions')}</th>
               </tr>
@@ -95,17 +92,33 @@ export default async function AdminPricesPage({
                   <td className="px-4 py-2">Model #{row.modelId}</td>
                   <td className="px-4 py-2">{row.rateType}</td>
                   <td className="px-4 py-2 font-mono">{row.amount} {row.currency} / {row.unitQuantity} {row.billingUnit}</td>
-                  <td className="px-4 py-2 text-xs text-gray-600">{JSON.stringify(row.conditions)}</td>
+                  <td className="px-4 py-2">
+                    <StatusBadge
+                      status={row.verificationStatus}
+                      label={t(`intelligence.${row.verificationStatus}`)}
+                    />
+                  </td>
+                  <td className="px-4 py-2">
+                    <StatusBadge
+                      status={row.publicationStatus}
+                      label={t(`intelligence.${row.publicationStatus}`)}
+                    />
+                  </td>
                   <td className="px-4 py-2 text-xs text-gray-600">{row.verifiedAt.slice(0, 10)}</td>
                   <td className="px-4 py-2 text-right">
-                    <Link href={`/admin/prices/${row.priceVersionId}`} className="text-orange-600 hover:underline">
-                      {t('intelligence.detail')}
-                    </Link>
+                    <div className="flex justify-end items-center gap-3">
+                      {row.effectiveTo === null && row.publicationStatus === 'published' && (
+                        <PublishPriceDialog price={row} sources={sourceOptions} />
+                      )}
+                      <Link href={`/admin/prices/${row.priceVersionId}`} className="text-orange-600 hover:underline">
+                        {t('intelligence.detail')}
+                      </Link>
+                    </div>
                   </td>
                 </tr>
               ))}
               {page.rows.length === 0 && (
-                <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-500">{t('shared.empty')}</td></tr>
+                <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-500">{t('shared.empty')}</td></tr>
               )}
             </tbody>
           </table>

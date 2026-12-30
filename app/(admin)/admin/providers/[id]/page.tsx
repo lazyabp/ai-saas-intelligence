@@ -5,7 +5,8 @@ import { t } from '@/lib/i18n';
 import { getSupplierBySlug, getSupplierById } from '@/lib/intelligence/queries';
 import { parseId } from '@/lib/intelligence/http';
 import { StatusBadge } from '@/components/intelligence/status-badge';
-import { DeleteActionForm, StatusActionForm, SupplierForm } from '@/components/intelligence/admin-forms';
+import { DeleteActionForm, StatusActionForm } from '@/components/intelligence/admin-forms';
+import { SupplierDialog } from '@/components/intelligence/supplier-dialog';
 
 export default async function AdminProviderDetailPage({
   params
@@ -45,16 +46,10 @@ export default async function AdminProviderDetailPage({
             <div><dt className="text-gray-500">{t('intelligence.modalities')}</dt><dd>{(supplier.supportedModalities as string[]).join(', ') || '—'}</dd></div>
           </dl>
           <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-gray-100">
+            <SupplierDialog supplier={{ ...supplier, supportedModalities: supplier.supportedModalities as string[] }} />
             <StatusActionForm id={supplier.id} status={supplier.verificationStatus} kind="supplier" />
             <DeleteActionForm id={supplier.id} kind="supplier" />
           </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader><CardTitle className="text-base">{t('intelligence.edit')}</CardTitle></CardHeader>
-        <CardContent>
-          <SupplierForm supplier={{ ...supplier, supportedModalities: supplier.supportedModalities as string[] }} />
         </CardContent>
       </Card>
 

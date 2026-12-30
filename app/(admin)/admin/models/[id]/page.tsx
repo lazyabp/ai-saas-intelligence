@@ -5,7 +5,8 @@ import { t } from '@/lib/i18n';
 import { getModelById, listSuppliers } from '@/lib/intelligence/queries';
 import { parseId } from '@/lib/intelligence/http';
 import { StatusBadge } from '@/components/intelligence/status-badge';
-import { DeleteActionForm, ModelForm, StatusActionForm } from '@/components/intelligence/admin-forms';
+import { DeleteActionForm, StatusActionForm } from '@/components/intelligence/admin-forms';
+import { ModelDialog } from '@/components/intelligence/model-dialog';
 
 export default async function AdminModelDetailPage({
   params
@@ -45,19 +46,17 @@ export default async function AdminModelDetailPage({
             <div><dt className="text-gray-500">{t('intelligence.lastVerified')}</dt><dd>{model.lastVerifiedAt ? new Date(model.lastVerifiedAt).toISOString() : '—'}</dd></div>
           </dl>
           <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-gray-100">
+            <ModelDialog
+              model={{
+                ...model,
+                inputModalities: Array.isArray(model.inputModalities) ? model.inputModalities.map(String) : String(model.inputModalities ?? ''),
+                outputModalities: Array.isArray(model.outputModalities) ? model.outputModalities.map(String) : String(model.outputModalities ?? '')
+              }}
+              suppliers={allSuppliers.rows.map((s) => ({ id: s.id, name: s.name }))}
+            />
             <StatusActionForm id={model.id} status={model.verificationStatus} kind="model" />
             <DeleteActionForm id={model.id} kind="model" />
           </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader><CardTitle className="text-base">{t('intelligence.edit')}</CardTitle></CardHeader>
-        <CardContent>
-          <ModelForm
-            model={{ ...model, inputModalities: model.inputModalities as string[], outputModalities: model.outputModalities as string[] }}
-            suppliers={allSuppliers.rows.map((s) => ({ id: s.id, name: s.name }))}
-          />
         </CardContent>
       </Card>
     </section>
