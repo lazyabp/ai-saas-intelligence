@@ -5,8 +5,10 @@ import { listModels } from '@/lib/intelligence/queries';
 import { searchParamsToRecord } from '@/lib/intelligence/http';
 import { modelQuerySchema, PUBLIC_VERIFICATION_STATUSES } from '@/lib/intelligence/validation';
 import { getPublicPriceRows } from '@/lib/pricing/queries';
-import { ChevronDown, Filter, Search, SlidersHorizontal, Table2 } from 'lucide-react';
-import { CountPill, ModelTable, Note, PageTitle, WorkbenchPagination } from '@/components/ui-workbench/primitives';
+import { Table2 } from 'lucide-react';
+import { CountPill, Note, PageTitle } from '@/components/ui-workbench/primitives';
+import { ModelFilterToolbar } from '@/components/ui-workbench/model-filter-toolbar';
+import { ModelInfiniteList } from '@/components/ui-workbench/model-infinite-list';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getServerT();
@@ -28,19 +30,18 @@ export default async function ModelsPage({
   const locale = await getServerLocale();
   const raw = searchParamsToRecord(await searchParams);
   const parsed = modelQuerySchema.safeParse(raw);
-  const q = parsed.success ? parsed.data : modelQuerySchema.parse({});
+  const q = { ...(parsed.success ? parsed.data : modelQuerySchema.parse({})), pageSize: 20 };
   const [page, prices] = await Promise.all([
     listModels(q, { publicOnly: true }),
     getPublicPriceRows({ limit: 1000 })
   ]);
-  const basePath = localizedPath('/models', locale);
 
-  const ratesBySlug = new Map<string, { input?: string; output?: string; currency?: string; unit?: string }>();
+  const ratesBySlug: Record<string, { input?: string; output?: string; currency?: string; unit?: string }> = {};
   for (const p of prices) {
-    const entry = ratesBySlug.get(p.modelSlug) ?? { currency: p.currency, unit: `${p.unitQuantity} ${p.billingUnit}` };
+    const entry = ratesBySlug[p.modelSlug] ?? { currency: p.currency, unit: `${p.unitQuantity} ${p.billingUnit}` };
     if (p.rateType === 'input_tokens') entry.input = p.amount;
     if (p.rateType === 'output_tokens') entry.output = p.amount;
-    ratesBySlug.set(p.modelSlug, entry);
+    ratesBySlug[p.modelSlug] = entry;
   }
 
   return (
@@ -53,70 +54,54 @@ export default async function ModelsPage({
         action={<CountPill icon={Table2}>{page.total}</CountPill>}
       />
 
-      <form method="GET" action={basePath} className="filter-toolbar">
-        <label className="filter-search">
-          <Search size={15} />
-          <input aria-label={t('intelligence.searchPlaceholder')} name="q" defaultValue={q.q} placeholder={t('intelligence.searchPlaceholder')} />
-        </label>
-        <label className="filter-select">
-          <Filter size={14} />
-          <select aria-label={t('intelligence.status')} name="verificationStatus" defaultValue={q.verificationStatus ?? ''}>
-            <option value="">{t('shared.all')}</option>
-            {PUBLIC_VERIFICATION_STATUSES.map((s) => (
-              <option key={s} value={s}>{t(`intelligence.${s}`)}</option>
-            ))}
-          </select>
-          <ChevronDown size={13} />
-        </label>
-        <label className="filter-select">
-          <SlidersHorizontal size={14} />
-          <select aria-label={t('intelligence.sort')} name="sort" defaultValue={q.sort}>
-            <option value="modelName">{t('intelligence.modelName')}</option>
-            <option value="modelId">{t('intelligence.modelId')}</option>
-            <option value="lastVerifiedAt">{t('intelligence.lastVerified')}</option>
-          </select>
-          <ChevronDown size={13} />
-        </label>
-        <label className="filter-select">
-          <select aria-label={t('intelligence.order')} name="order" defaultValue={q.order}>
-            <option value="asc">{t('intelligence.asc')}</option>
-            <option value="desc">{t('intelligence.desc')}</option>
-          </select>
-          <ChevronDown size={13} />
-        </label>
-        <button type="submit" className="btn-secondary">{t('intelligence.apply')}</button>
-      </form>
+      <ModelFilterToolbar
+        key={`${locale}:${JSON.stringify(raw)}`}
+        locale={locale}
+        q={q.q}
+        verificationStatus={q.verificationStatus}
+        sort={q.sort}
+        order={q.order}
+        statuses={PUBLIC_VERIFICATION_STATUSES}
+        labels={{
+          search: t('intelligence.searchPlaceholder'),
+          status: t('intelligence.status'),
+          all: t('shared.all'),
+          sort: t('intelligence.sort'),
+          modelName: t('intelligence.modelName'),
+          modelId: t('intelligence.modelId'),
+          lastVerified: t('intelligence.lastVerified'),
+          order: t('intelligence.order'),
+          asc: t('intelligence.asc'),
+          desc: t('intelligence.desc'),
+          apply: t('intelligence.apply')
+        }}
+      />
 
       <div className="panel model-panel">
-        <ModelTable
+        <ModelInfiniteList
+          key={JSON.stringify(raw)}
           locale={locale}
           emptyLabel={t('workbench.noModels')}
-          compareAction
-          compareLabel={t('workbench.addToCompare')}
-          items={page.rows.map((m) => ({
+          initialItems={page.rows.map((m) => ({
             slug: m.slug,
             name: m.modelName,
             modelId: m.modelId,
             providerName: m.supplierName,
             providerSlug: m.supplierSlug,
-            ...(ratesBySlug.get(m.slug) ?? {}),
+            ...(ratesBySlug[m.slug] ?? {}),
             contextWindow: m.contextWindow,
             status: m.modelStatus,
             verifiedAt: m.lastVerifiedAt ? new Date(m.lastVerifiedAt).toISOString().slice(0, 10) : null,
             sourceUrl: m.sourceUrl
           }))}
+          total={page.total}
+          totalPages={page.totalPages}
+          pageSize={page.pageSize}
+          query={Object.fromEntries(
+            Object.entries(raw).filter(([k, v]) => k !== 'page' && k !== 'pageSize' && typeof v === 'string' && v !== '')
+          )}
+          ratesBySlug={ratesBySlug}
         />
-        <div className="table-footer">
-          <span>{page.total} {t('intelligence.models')}</span>
-          <WorkbenchPagination
-            basePath={basePath}
-            query={raw}
-            page={page.page}
-            totalPages={page.totalPages}
-            prevLabel={t('pagination.prev')}
-            nextLabel={t('pagination.next')}
-          />
-        </div>
       </div>
       <p className="footnote">{t('publicHome.priceTableNote')}</p>
     </>

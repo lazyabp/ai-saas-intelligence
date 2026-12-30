@@ -149,10 +149,14 @@ export const statusUpdateSchema = z.object({
 const sortOrderSchema = z.enum(['asc', 'desc']).default('asc');
 const pageSchema = z.coerce.number().int().min(1).max(10000).default(1);
 const pageSizeSchema = z.coerce.number().int().min(1).max(50).default(20);
+const optionalVerificationStatusSchema = z.preprocess(
+  (value) => (value === '' || value === null || value === undefined ? undefined : value),
+  z.enum(VERIFICATION_STATUSES).optional()
+);
 
 export const supplierQuerySchema = z.object({
   q: z.string().trim().max(120).optional().default(''),
-  verificationStatus: z.enum(VERIFICATION_STATUSES).optional(),
+  verificationStatus: optionalVerificationStatusSchema,
   category: z.string().trim().max(40).optional(),
   sort: z
     .enum(['name', 'slug', 'createdAt', 'updatedAt', 'lastVerifiedAt'])
@@ -164,7 +168,7 @@ export const supplierQuerySchema = z.object({
 
 export const modelQuerySchema = z.object({
   q: z.string().trim().max(120).optional().default(''),
-  verificationStatus: z.enum(VERIFICATION_STATUSES).optional(),
+  verificationStatus: optionalVerificationStatusSchema,
   supplierId: z.coerce.number().int().positive().optional(),
   modality: z.string().trim().max(40).optional(),
   sort: z
