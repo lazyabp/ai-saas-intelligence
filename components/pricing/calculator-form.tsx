@@ -1,25 +1,113 @@
 'use client';
 
-import { useState } from 'react';
-import { ArrowRight, Calculator, Check, ShieldCheck } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { AlertTriangle, ArrowRight, Calculator, Check, ChevronDown, ChevronUp, ExternalLink, ShieldCheck, Tag } from 'lucide-react';
 import { useI18n } from '@/components/locale-provider';
-import type { CalculationResult } from '@/lib/pricing/domain';
+import type { CalculationIssue, CalculationIssueCode, CalculationResult } from '@/lib/pricing/domain';
 import { buildWorkloadFromForm, WorkloadFields } from './workload-fields';
+
+type Translate = (key: string, fallback?: string) => string;
+
+type CurrentPriceRow = {
+  priceVersionId: number;
+  rateType: string;
+  amount: string;
+  currency: string;
+  billingUnit: string;
+  unitQuantity: string;
+  conditions: { key: string; value: unknown }[];
+  effectiveFrom: string;
+  verifiedAt: string | null;
+  sourceUrl: string | null;
+};
+
+function formatConditionValue(value: unknown) {
+  if (value === null || value === undefined) return '—';
+  if (typeof value === 'object') return JSON.stringify(value);
+  return String(value);
+}
+
+const ISSUE_LABEL_KEYS: Record<CalculationIssueCode, string> = {
+  MISSING_PRICE: 'pricingIntel.issueMissingPrice',
+  MISSING_CONDITION: 'pricingIntel.issueMissingCondition',
+  AMBIGUOUS_PRICE: 'pricingIntel.issueAmbiguousPrice',
+  CURRENCY_MISMATCH: 'pricingIntel.issueCurrencyMismatch',
+  UNIT_INCOMPATIBLE: 'pricingIntel.issueUnitIncompatible',
+  INVALID_WORKLOAD: 'pricingIntel.issueInvalidWorkload',
+  SOURCE_NOT_VERIFIED: 'pricingIntel.issueSourceNotVerified'
+};
+
+function issueLabel(t: Translate, code: CalculationIssueCode) {
+  return t(ISSUE_LABEL_KEYS[code], code);
+}
+
+function issueDetail(t: Translate, issue: CalculationIssue) {
+  const rateType = issue.rateType;
+  if (!rateType) return issue.message;
+  if (issue.code === 'MISSING_CONDITION') {
+    return t('pricingIntel.issueMissingConditionDetail', issue.message).replace('{rateType}', rateType);
+  }
+  if (issue.code === 'MISSING_PRICE') {
+    return t('pricingIntel.issueMissingPriceDetail', issue.message).replace('{rateType}', rateType);
+  }
+  return issue.message;
+}
 
 export function CalculatorForm({
   models
 }: {
   models: { slug: string; label: string; verifiedAt: string | null }[];
 }) {
-  const { t } = useI18n();
+  const { t, localizedHref } = useI18n();
+  const [selectedSlug, setSelectedSlug] = useState('');
+  const [priceRows, setPriceRows] = useState<CurrentPriceRow[]>([]);
+  const [priceLoading, setPriceLoading] = useState(false);
+  const [priceError, setPriceError] = useState<string | null>(null);
   const [result, setResult] = useState<CalculationResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [issuesExpanded, setIssuesExpanded] = useState(false);
+
+  useEffect(() => {
+    if (!selectedSlug) {
+      setPriceRows([]);
+      setPriceError(null);
+      setPriceLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setPriceRows([]);
+    setPriceLoading(true);
+    setPriceError(null);
+    fetch(`/api/intelligence/prices?modelSlug=${encodeURIComponent(selectedSlug)}&includeHistory=false&pageSize=50`)
+      .then(async (res) => {
+        const json = await res.json();
+        if (!res.ok) throw new Error(json?.error?.message ?? 'Failed to load prices');
+        return (json.data?.rows ?? []) as CurrentPriceRow[];
+      })
+      .then((rows) => {
+        if (!cancelled) setPriceRows(rows);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setPriceRows([]);
+          setPriceError(err instanceof Error ? err.message : 'Failed to load prices');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setPriceLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedSlug]);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
     setError(null);
+    setIssuesExpanded(false);
     const form = new FormData(e.currentTarget);
     try {
       const workload = buildWorkloadFromForm(form);
@@ -53,13 +141,80 @@ export function CalculatorForm({
         <form onSubmit={handleSubmit} className="space-y-3">
           <label className="pricing-field-label">
             <span>{t('pricingIntel.selectModel')}</span>
-            <select name="modelSlug" defaultValue="" required className="filter-select">
+            <select
+              name="modelSlug"
+              value={selectedSlug}
+              onChange={(e) => {
+                const next = e.target.value;
+                setSelectedSlug(next);
+                setPriceRows([]);
+                setPriceError(null);
+                setPriceLoading(Boolean(next));
+              }}
+              required
+              className="filter-select"
+            >
               <option value="" disabled>{t('pricingIntel.selectModel')}</option>
               {models.map((m) => (
                 <option key={m.slug} value={m.slug}>{m.label}</option>
               ))}
             </select>
           </label>
+
+          {selectedSlug && (
+            <section className="calc-price-summary" aria-live="polite">
+              <div className="calc-price-head">
+                <span className="calc-price-icon"><Tag size={14} /></span>
+                <div className="calc-price-title">
+                  <strong>{t('pricingIntel.currentPrices')}</strong>
+                  <span>{t('pricingIntel.currentPricesHint')}</span>
+                </div>
+                {!priceLoading && !priceError && <span className="calc-price-count mono">{priceRows.length}</span>}
+              </div>
+              {priceLoading && <p className="calc-price-status">{t('shared.loading')}</p>}
+              {!priceLoading && priceError && <p className="calc-price-status is-error">{priceError}</p>}
+              {!priceLoading && !priceError && priceRows.length === 0 && (
+                <p className="calc-price-status">
+                  {t('pricingIntel.noPublishedPrices')}{' '}
+                  <Link className="text-link" href={localizedHref(`/models/${selectedSlug}`)}>
+                    {t('pricingIntel.viewModelDetail')} <ArrowRight size={13} />
+                  </Link>
+                </p>
+              )}
+              {!priceLoading && !priceError && priceRows.length > 0 && (
+                <ul className="calc-price-list">
+                  {priceRows.map((row) => (
+                    <li className="calc-price-row" key={row.priceVersionId}>
+                      <div className="calc-price-main">
+                        <span className="calc-price-rate mono">{row.rateType}</span>
+                        <strong className="mono">
+                          {row.amount} {row.currency} <small>/ {row.unitQuantity} {row.billingUnit}</small>
+                        </strong>
+                      </div>
+                      <div className="calc-price-meta">
+                        <span className="calc-price-conditions">
+                          {row.conditions.length > 0
+                            ? row.conditions.map((c, i) => (
+                                <span className="calc-condition-chip mono" key={`${c.key}-${i}`}>
+                                  {c.key}={formatConditionValue(c.value)}
+                                </span>
+                              ))
+                            : <span className="calc-condition-chip">{t('pricingIntel.noConditions')}</span>}
+                        </span>
+                        {row.verifiedAt && <span className="calc-price-verified">{t('pricingIntel.verifiedAt')}: {row.verifiedAt.slice(0, 10)}</span>}
+                        {row.sourceUrl && (
+                          <a className="calc-price-source" href={row.sourceUrl} target="_blank" rel="noopener noreferrer" title={row.sourceUrl}>
+                            <ExternalLink size={12} />
+                          </a>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
           <WorkloadFields />
           {error && <p className="text-sm" style={{ color: 'var(--destructive)' }}>{error}</p>}
           <button type="submit" className="btn-primary" disabled={loading || models.length === 0}>
@@ -75,7 +230,7 @@ export function CalculatorForm({
           <>
             <div className="demo-note"><span className="note-icon"><ShieldCheck size={15} /></span><span>{t('pricingIntel.estimateBanner')}</span></div>
             {result.status === 'incomplete' && (
-              <div className="demo-note"><span className="note-icon"><ShieldCheck size={15} /></span><span>{t('pricingIntel.incompleteNotice')}</span></div>
+              <div className="calc-incomplete-note"><span><AlertTriangle size={15} /></span><span>{t('pricingIntel.incompleteNotice')}</span></div>
             )}
 
             <div className="pricing-winner">
@@ -99,32 +254,78 @@ export function CalculatorForm({
             </div>
 
             {result.issues.length > 0 && (
-              <div className="panel">
-                <div className="panel-heading"><h3>{t('pricingIntel.issues')}</h3></div>
-                <ul className="list-disc space-y-1 pl-5 text-sm">
-                  {result.issues.map((issue, i) => (
-                    <li key={i}><strong>{issue.code}</strong>{issue.rateType ? ` (${issue.rateType})` : ''}: {issue.message}</li>
+              <section className="panel calc-result-panel calc-issues-panel">
+                <div className="calc-issues-head">
+                  <span className="calc-issues-icon"><AlertTriangle size={16} /></span>
+                  <div className="calc-issues-title">
+                    <h3>{t('pricingIntel.issues')}</h3>
+                    <p>{t('pricingIntel.issuesHint')}</p>
+                  </div>
+                  <span className="calc-issues-count mono">{result.issues.length}</span>
+                </div>
+                <ul className="calc-issue-list">
+                  {(issuesExpanded ? result.issues : result.issues.slice(0, 4)).map((issue, i) => (
+                    <li className="calc-issue-row" key={`${issue.code}-${issue.rateType ?? ''}-${i}`} title={issue.message}>
+                      <span className={`calc-issue-badge${issue.code === 'MISSING_CONDITION' ? ' is-condition' : ''}`}>
+                        {issueLabel(t, issue.code)}
+                      </span>
+                      {issue.rateType && <span className="calc-issue-rate mono">{issue.rateType}</span>}
+                      <span className="calc-issue-msg">{issueDetail(t, issue)}</span>
+                    </li>
                   ))}
                 </ul>
-              </div>
+                {result.issues.length > 4 && (
+                  <button
+                    type="button"
+                    className="calc-issues-toggle"
+                    onClick={() => setIssuesExpanded((v) => !v)}
+                  >
+                    {issuesExpanded ? t('pricingIntel.issuesCollapse') : t('pricingIntel.issuesExpand')} ({result.issues.length})
+                    {issuesExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                  </button>
+                )}
+              </section>
             )}
 
-            <div className="panel">
-              <div className="panel-heading"><h3>{t('pricingIntel.assumptions')}</h3></div>
-              <div className="pricing-fields">
-                <div>{t('pricingIntel.monthlyRequests')}: {result.assumptions.monthlyRequests}</div>
-                <div>{t('pricingIntel.cacheHitRatio')}: {result.assumptions.cacheHitRatio ?? '—'}</div>
-                <div>{t('pricingIntel.inputTokens')}: {result.assumptions.derivedUncachedInputTokens}</div>
-                <div>{t('pricingIntel.cachedInputTokens')}: {result.assumptions.derivedCachedInputTokens}</div>
-                <div>{t('pricingIntel.conditions')}: <code>{JSON.stringify(result.assumptions.requestedConditions)}</code></div>
-                <div>{t('pricingIntel.verifiedAt')}: {result.assumptions.at ?? 'current'}</div>
-                <div>Method: {result.assumptions.calculationMethod}</div>
+            <section className="panel calc-result-panel calc-assumptions-panel">
+              <div className="panel-heading calc-result-heading">
+                <div><span className="section-kicker">{t('workbench.calculator')}</span><h3>{t('pricingIntel.assumptions')}</h3></div>
               </div>
-            </div>
+              <dl className="calc-assumptions">
+                <div className="assumption-item">
+                  <dt>{t('pricingIntel.monthlyRequests')}</dt>
+                  <dd className="mono">{result.assumptions.monthlyRequests}</dd>
+                </div>
+                <div className="assumption-item">
+                  <dt>{t('pricingIntel.cacheHitRatio')}</dt>
+                  <dd className="mono">{result.assumptions.cacheHitRatio ?? '—'}</dd>
+                </div>
+                <div className="assumption-item">
+                  <dt>{t('pricingIntel.derivedUncachedInputTokens')}</dt>
+                  <dd className="mono">{result.assumptions.derivedUncachedInputTokens}</dd>
+                </div>
+                <div className="assumption-item">
+                  <dt>{t('pricingIntel.derivedCachedInputTokens')}</dt>
+                  <dd className="mono">{result.assumptions.derivedCachedInputTokens}</dd>
+                </div>
+                <div className="assumption-item">
+                  <dt>{t('pricingIntel.verifiedAt')}</dt>
+                  <dd className="mono">{result.assumptions.at ?? t('pricingIntel.currentTime')}</dd>
+                </div>
+                <div className="assumption-item">
+                  <dt>{t('pricingIntel.conditions')}</dt>
+                  <dd className="mono">{Object.keys(result.assumptions.requestedConditions).length > 0 ? JSON.stringify(result.assumptions.requestedConditions) : t('pricingIntel.noConditions')}</dd>
+                </div>
+                <div className="assumption-item wide">
+                  <dt>{t('pricingIntel.calculationMethod')}</dt>
+                  <dd><span className="method-chip mono">{result.assumptions.calculationMethod}</span></dd>
+                </div>
+              </dl>
+            </section>
 
             {result.lineItems.length > 0 && (
               <div className="panel">
-                <div className="panel-heading"><h3>{t('pricingIntel.lineItems')}</h3></div>
+                <div className="panel-heading calc-result-heading"><h3>{t('pricingIntel.lineItems')}</h3></div>
                 <div className="table-wrap">
                   <table className="data-table">
                     <thead><tr>
