@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, asc, count, desc, eq, ilike, inArray, isNull, gt, lte, or, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, gt, lte, or, type SQL } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
 import {
   aiModels,
@@ -345,4 +345,116 @@ export async function getModelRateSetsForCalculation(
   return modelSlugs
     .map((slug) => result.get(slug))
     .filter((x): x is NonNullable<typeof x> => x !== undefined);
+}
+
+export type ChangeRow = {
+  priceVersionId: number;
+  modelId: number;
+  modelSlug: string | null;
+  modelName: string | null;
+  rateType: string;
+  versionNumber: number;
+  amount: string;
+  currency: string;
+  unitQuantity: string;
+  billingUnit: string;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  verifiedAt: string;
+  conditions: PricingCondition[];
+  sourceUrl: string;
+  parentAmount: string | null;
+  parentCurrency: string | null;
+  delta: string | null;
+};
+
+export async function listChangeRows(
+  query: PriceQuery,
+  options: { publicOnly: boolean }
+): Promise<{
+  rows: ChangeRow[];
+  total: number;
+  currentTotal: number;
+  closedTotal: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}> {
+  const normalizedQuery = { ...query, includeHistory: true };
+  const page = await listPrices(normalizedQuery, options);
+  const filters = buildFilters(normalizedQuery, options.publicOnly);
+  const baseWhere = filters.length > 0 ? and(...filters) : undefined;
+  const [currentRow, closedRow] = await Promise.all([
+    db
+      .select({ value: count() })
+      .from(aiPriceVersions)
+      .innerJoin(aiModels, eq(aiModels.id, aiPriceVersions.modelId))
+      .innerJoin(aiSuppliers, eq(aiSuppliers.id, aiPriceVersions.supplierId))
+      .where(and(baseWhere, isNull(aiPriceVersions.effectiveTo))),
+    db
+      .select({ value: count() })
+      .from(aiPriceVersions)
+      .innerJoin(aiModels, eq(aiModels.id, aiPriceVersions.modelId))
+      .innerJoin(aiSuppliers, eq(aiSuppliers.id, aiPriceVersions.supplierId))
+      .where(and(baseWhere, isNotNull(aiPriceVersions.effectiveTo)))
+  ]);
+  const modelIds = [...new Set(page.rows.map((p) => p.modelId))];
+  const modelMap = new Map<number, { slug: string; name: string }>();
+  if (modelIds.length > 0) {
+    const modelRows = await db
+      .select({ id: aiModels.id, slug: aiModels.slug, name: aiModels.modelName })
+      .from(aiModels)
+      .where(inArray(aiModels.id, modelIds));
+    for (const m of modelRows) modelMap.set(m.id, { slug: m.slug, name: m.name });
+  }
+
+  const parentIds = [...new Set(page.rows.map((p) => p.parentVersionId).filter((id): id is number => id !== null))];
+  const parentMap = new Map<number, { amount: string; currency: string }>();
+  if (parentIds.length > 0) {
+    const parentRows = await db
+      .select({ id: aiPriceVersions.id, amount: aiPriceVersions.amount, currency: aiPriceVersions.currency })
+      .from(aiPriceVersions)
+      .where(inArray(aiPriceVersions.id, parentIds));
+    for (const p of parentRows) {
+      parentMap.set(p.id, { amount: Decimal.from(p.amount).toString(), currency: p.currency });
+    }
+  }
+
+  const rows: ChangeRow[] = page.rows.map((p) => {
+    const parent = p.parentVersionId !== null ? parentMap.get(p.parentVersionId) : undefined;
+    const delta = parent && parent.currency === p.currency
+      ? Decimal.from(p.amount).sub(Decimal.from(parent.amount)).toString()
+      : null;
+    const model = modelMap.get(p.modelId);
+    return {
+      priceVersionId: p.priceVersionId,
+      modelId: p.modelId,
+      modelSlug: model?.slug ?? null,
+      modelName: model?.name ?? null,
+      rateType: p.rateType,
+      versionNumber: p.versionNumber,
+      amount: p.amount,
+      currency: p.currency,
+      unitQuantity: p.unitQuantity,
+      billingUnit: p.billingUnit,
+      effectiveFrom: p.effectiveFrom,
+      effectiveTo: p.effectiveTo,
+      verifiedAt: p.verifiedAt,
+      conditions: p.conditions,
+      sourceUrl: p.sourceUrl,
+      parentAmount: parent?.amount ?? null,
+      parentCurrency: parent?.currency ?? null,
+      delta
+    };
+  });
+
+  return {
+    rows,
+    total: page.total,
+    currentTotal: currentRow[0].value,
+    closedTotal: closedRow[0].value,
+    page: page.page,
+    pageSize: page.pageSize,
+    totalPages: page.totalPages
+  };
 }

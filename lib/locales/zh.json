@@ -611,7 +611,10 @@
     "currentPricesHint": "该模型当前生效的已发布已核实费率。",
     "noPublishedPrices": "该模型暂无已发布价格。",
     "viewModelDetail": "模型详情",
-    "loadPricesFailed": "当前价格加载失败。"
+    "loadPricesFailed": "当前价格加载失败。",
+    "loadMoreChanges": "加载更多价格变更",
+    "loadMoreLoadingChanges": "正在加载更多价格变更...",
+    "loadMoreDoneChanges": "已加载全部价格变更"
   },
   "publicNav": {
     "changes": "价格变更",

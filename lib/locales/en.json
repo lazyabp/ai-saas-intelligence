@@ -611,7 +611,10 @@
     "currentPricesHint": "Published verified rates currently in effect for this model.",
     "noPublishedPrices": "No published prices for this model yet.",
     "viewModelDetail": "Model detail",
-    "loadPricesFailed": "Failed to load current prices."
+    "loadPricesFailed": "Failed to load current prices.",
+    "loadMoreChanges": "Load more changes",
+    "loadMoreLoadingChanges": "Loading more changes...",
+    "loadMoreDoneChanges": "All changes loaded"
   },
   "publicNav": {
     "changes": "Changes",
