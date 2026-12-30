@@ -41,5 +41,3 @@ next-env.d.ts
 postgres_data/
 .env*.local
 
-# Uploaded provider logos
-/public/uploads/*

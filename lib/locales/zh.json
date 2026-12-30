@@ -476,7 +476,7 @@
     "logoUpload": "上传 Logo",
     "logoUploading": "上传中...",
     "logoRemove": "移除 Logo",
-    "logoHint": "支持 PNG / JPEG / WebP / GIF，最大 2 MB。可填写公开 URL 或直接上传。",
+    "logoHint": "支持 PNG / JPEG / WebP / GIF，最大 2 MB。可填写公开 URL 或直接上传；JPG / PNG 会自动转为 WebP 以节省空间。",
     "logoPreview": "Logo 预览",
     "documentationUrl": "文档 URL",
     "category": "类别",

@@ -476,7 +476,7 @@
     "logoUpload": "Upload logo",
     "logoUploading": "Uploading...",
     "logoRemove": "Remove logo",
-    "logoHint": "PNG, JPEG, WebP or GIF, up to 2 MB. Paste a public URL or upload a file.",
+    "logoHint": "PNG, JPEG, WebP or GIF, up to 2 MB. Paste a public URL or upload a file; JPG/PNG are converted to WebP automatically.",
     "logoPreview": "Logo preview",
     "documentationUrl": "Documentation URL",
     "category": "Category",

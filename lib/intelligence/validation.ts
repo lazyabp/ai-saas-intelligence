@@ -93,7 +93,26 @@ export const uploadedLogoPathSchema = z
   .string()
   .regex(/^\/uploads\/logos\/[a-z0-9][a-z0-9._-]*\.(?:png|jpe?g|webp|gif)$/i, 'Invalid uploaded logo path');
 
-export const logoUrlSchema = z.union([uploadedLogoPathSchema, officialUrlSchema]);
+export const uploadthingLogoUrlSchema = z
+  .string()
+  .url('Invalid UploadThing URL')
+  .refine((value) => {
+    try {
+      const parsed = new URL(value);
+      return (
+        parsed.protocol === 'https:' &&
+        (parsed.hostname === 'utfs.io' ||
+          parsed.hostname.endsWith('.utfs.io') ||
+          parsed.hostname === 'ufs.sh' ||
+          parsed.hostname.endsWith('.ufs.sh'))
+      );
+    } catch {
+      return false;
+    }
+  }, 'URL must be an UploadThing file URL');
+
+// uploadedLogoPathSchema is retained only for legacy local logos already in the database.
+export const logoUrlSchema = z.union([uploadthingLogoUrlSchema, uploadedLogoPathSchema, officialUrlSchema]);
 
 const optionalLogoUrlSchema = z
   .union([z.literal(''), z.null(), logoUrlSchema])
