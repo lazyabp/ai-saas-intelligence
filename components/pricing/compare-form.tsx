@@ -73,7 +73,7 @@ export function CompareForm({
         <section className="panel pricing-workload">
           <div className="panel-heading"><h3>{t('pricingIntel.assumptions')}</h3></div>
           <WorkloadFields />
-          {error && <p className="text-xs" style={{ color: 'var(--destructive)', marginTop: 10 }}>{error}</p>}
+          {error && <p className="text-sm" style={{ color: 'var(--destructive)', marginTop: 10 }}>{error}</p>}
           <button type="submit" className="btn-primary" style={{ marginTop: 12 }} disabled={loading || models.length < 2}>
             {loading ? t('shared.loading') : t('pricingIntel.compare')} <ArrowRight size={14} />
           </button>
@@ -91,7 +91,7 @@ export function CompareForm({
           {result.issues.length > 0 && (
             <div className="panel">
               <div className="panel-heading"><h3>{t('pricingIntel.issues')}</h3></div>
-              <ul className="list-disc space-y-1 pl-5 text-xs">
+              <ul className="list-disc space-y-1 pl-5 text-sm">
                 {result.issues.map((issue, i) => (
                   <li key={i}><strong>{issue.code}</strong>{issue.rateType ? ` (${issue.rateType})` : ''}: {issue.message}</li>
                 ))}

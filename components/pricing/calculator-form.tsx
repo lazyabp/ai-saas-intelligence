@@ -101,7 +101,7 @@ export function CalculatorForm({
             {result.issues.length > 0 && (
               <div className="panel">
                 <div className="panel-heading"><h3>{t('pricingIntel.issues')}</h3></div>
-                <ul className="list-disc space-y-1 pl-5 text-xs">
+                <ul className="list-disc space-y-1 pl-5 text-sm">
                   {result.issues.map((issue, i) => (
                     <li key={i}><strong>{issue.code}</strong>{issue.rateType ? ` (${issue.rateType})` : ''}: {issue.message}</li>
                   ))}
