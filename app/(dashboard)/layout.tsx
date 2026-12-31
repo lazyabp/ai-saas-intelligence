@@ -58,7 +58,7 @@ function UserMenu() {
 
   return (
     <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
-      <DropdownMenuTrigger>
+      <DropdownMenuTrigger id="user-menu-trigger">
         <Avatar className="cursor-pointer size-9">
           <AvatarImage
             src={`https://api.dicebear.com/11.x/jonna-kids/svg?seed=${encodeURIComponent(user.name || user.email)}`}
@@ -69,7 +69,12 @@ function UserMenu() {
           </AvatarFallback>
         </Avatar>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="flex flex-col gap-1 min-w-[180px]">
+      <DropdownMenuContent
+        id="user-menu-menu"
+        aria-labelledby="user-menu-trigger"
+        align="end"
+        className="flex flex-col gap-1 min-w-[180px]"
+      >
         <DropdownMenuItem className="cursor-pointer">
           <Link href={localizedHref('/dashboard')} className="flex w-full items-center">
             <Home className="mr-2 h-4 w-4" />

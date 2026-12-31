@@ -18,6 +18,7 @@ export function LocaleSwitcher() {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
+          id="locale-switcher-trigger"
           variant="outline"
           size="sm"
           className="rounded-full gap-2 text-gray-700"
@@ -27,7 +28,12 @@ export function LocaleSwitcher() {
           <span>{current?.nativeLabel ?? current?.label ?? locale}</span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-[140px]">
+      <DropdownMenuContent
+        id="locale-switcher-menu"
+        aria-labelledby="locale-switcher-trigger"
+        align="end"
+        className="min-w-[140px]"
+      >
         {locales.map((item) => (
           <DropdownMenuItem
             key={item.code}
