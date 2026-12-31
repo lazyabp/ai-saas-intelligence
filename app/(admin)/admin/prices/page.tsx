@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { requireAdmin } from '@/lib/auth/middleware';
-import { t } from '@/lib/i18n';
+import { getServerT } from '@/lib/i18n-server';
 import { listModels, listSources } from '@/lib/intelligence/queries';
 import { searchParamsToRecord } from '@/lib/intelligence/http';
 import { modelQuerySchema, sourceQuerySchema } from '@/lib/intelligence/validation';
@@ -17,6 +17,7 @@ export default async function AdminPricesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const t = await getServerT();
   await requireAdmin();
   const raw = searchParamsToRecord(await searchParams);
   const parsed = priceQuerySchema.safeParse(raw);

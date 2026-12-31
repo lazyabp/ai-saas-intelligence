@@ -200,6 +200,10 @@
     "passwordRequiredToDelete": "Password is required to delete your account."
   },
   "pricing": {
+    "intervalDay": "day",
+    "intervalWeek": "week",
+    "intervalMonth": "month",
+    "intervalYear": "year",
     "title": "Pricing",
     "subtitle": "Choose a plan that fits your needs.",
     "monthly": "/mo",
@@ -475,7 +479,8 @@
     "status": "Status",
     "actions": "Actions",
     "syncing": "Syncing...",
-    "updating": "Updating..."
+    "updating": "Updating...",
+    "emailFooter": "This is an automated message. Please do not reply."
   },
   "pagination": {
     "prev": "Prev",
@@ -803,6 +808,31 @@
     "close": "Close",
     "historyTitle": "Price history",
     "aboutTitle": "About the platform",
-    "estimateNote": "Estimates are decimal calculations based on published rates and your stated assumptions."
+    "estimateNote": "Estimates are decimal calculations based on published rates and your stated assumptions.",
+    "noChangesTitle": "No published changes",
+    "noChangesBody": "Approved price versions will appear here.",
+    "verifiedVersion": "verified price version",
+    "newRate": "new rate",
+    "officialSource": "Official source",
+    "costPlanning": "Cost planning",
+    "decimalEstimates": "Decimal estimates from published rates",
+    "noProvidersFound": "No providers found",
+    "adjustFilters": "Adjust the filters and try again.",
+    "modelCountOne": "model",
+    "modelCountMany": "models",
+    "tableModel": "Model",
+    "tableProvider": "Provider",
+    "tableInput": "Input",
+    "tableOutput": "Output",
+    "tableContext": "Context",
+    "tableVerified": "Verified",
+    "tableSource": "Source",
+    "tableCompare": "Compare",
+    "noMatchingModels": "No matching models",
+    "adjustSearch": "Try adjusting the search or filters.",
+    "officialSourceFor": "Official source for {name}",
+    "noPriceHistoryTitle": "No price history yet",
+    "noPriceHistoryBody": "Published price versions will appear here.",
+    "billingUnit": "unit"
   }
 }

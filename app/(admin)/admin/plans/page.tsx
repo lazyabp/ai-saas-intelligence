@@ -5,12 +5,18 @@ import {
   CardTitle
 } from '@/components/ui/card';
 import { listPlansForAdmin } from '@/lib/db/queries';
+import {
+  getPlanTranslationFields,
+  loadPlanTranslations
+} from '@/lib/i18n-plan';
 import { PlanRowActions } from '../row-actions';
 import { PlanForm } from './plan-form';
-import { t } from '@/lib/i18n';
+import { getServerT } from '@/lib/i18n-server';
 
 export default async function AdminPlansPage() {
+  const t = await getServerT();
   const plans = await listPlansForAdmin();
+  const zhTranslations = await loadPlanTranslations('zh');
 
   return (
     <section className="space-y-6">
@@ -38,9 +44,8 @@ export default async function AdminPlansPage() {
             const features = Array.isArray(plan.features)
               ? (plan.features as string[])
               : [];
-            const featuresZh = Array.isArray(plan.featuresZh)
-              ? (plan.featuresZh as string[])
-              : [];
+            const { nameZh, descriptionZh, featuresZh } =
+              getPlanTranslationFields(zhTranslations, plan.id);
             const shownFeatures = featuresZh.length > 0 ? featuresZh : features;
 
             return (
@@ -49,12 +54,12 @@ export default async function AdminPlansPage() {
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <CardTitle className="text-base">
-                        {plan.nameZh || plan.name}{' '}
+                        {nameZh || plan.name}{' '}
                         <span className="text-sm font-normal text-gray-500">
                           #{plan.sortOrder}
                         </span>
                       </CardTitle>
-                      {plan.nameZh && (
+                      {nameZh && (
                         <p className="text-xs text-gray-400">EN: {plan.name}</p>
                       )}
                       <p className="text-sm text-gray-600 mt-1">
@@ -68,9 +73,9 @@ export default async function AdminPlansPage() {
                   </div>
                 </CardHeader>
                 <CardContent>
-                  {(plan.descriptionZh || plan.description) && (
+                  {(descriptionZh || plan.description) && (
                     <p className="text-sm text-gray-700 mb-2">
-                      {plan.descriptionZh || plan.description}
+                      {descriptionZh || plan.description}
                     </p>
                   )}
                   {shownFeatures.length > 0 && (
@@ -94,9 +99,9 @@ export default async function AdminPlansPage() {
                         plan={{
                           id: plan.id,
                           name: plan.name,
-                          nameZh: plan.nameZh,
+                          nameZh,
                           description: plan.description,
-                          descriptionZh: plan.descriptionZh,
+                          descriptionZh,
                           amountCents: plan.amountCents,
                           currency: plan.currency,
                           interval: plan.interval,

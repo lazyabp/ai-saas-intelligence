@@ -1,6 +1,6 @@
 import { Card, CardContent } from '@/components/ui/card';
 import { requireAdmin } from '@/lib/auth/middleware';
-import { t } from '@/lib/i18n';
+import { getServerT } from '@/lib/i18n-server';
 import { listSources, listSuppliers } from '@/lib/intelligence/queries';
 import { searchParamsToRecord } from '@/lib/intelligence/http';
 import { sourceQuerySchema } from '@/lib/intelligence/validation';
@@ -14,6 +14,7 @@ export default async function AdminSourcesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const t = await getServerT();
   await requireAdmin();
   const raw = searchParamsToRecord(await searchParams);
   const parsed = sourceQuerySchema.safeParse(raw);

@@ -6,7 +6,8 @@ import { getActivePlans } from '@/lib/db/queries';
 import { getTeamForUser } from '@/lib/db/queries';
 import { SubmitButton } from './submit-button';
 import { getServerLocale, getServerT } from '@/lib/i18n-server';
-import { localizePlan, localizedPath } from '@/lib/i18n';
+import { localizedPath, hreflangFor } from '@/lib/i18n';
+import { localizePlans } from '@/lib/i18n-plan';
 import { CountPill, PageTitle } from '@/components/ui-workbench/primitives';
 
 // Current plan is user-specific; always render per request.
@@ -21,25 +22,33 @@ export default async function PricingPage() {
   const t = await getServerT();
   const locale = await getServerLocale();
   const [plans, team] = await Promise.all([getActivePlans(), getTeamForUser()]);
+  const localizedPlans = await localizePlans(plans, locale);
   const hasActiveSubscription =
     team?.subscriptionStatus === 'active' || team?.subscriptionStatus === 'trialing';
   const currentPlan = hasActiveSubscription
     ? plans.find((p) => p.id === team.planId) ?? plans.find((p) => p.name === team.planName) ?? null
     : null;
+  const currentPlanName =
+    (currentPlan
+      ? localizedPlans.find((p) => p.id === currentPlan.id)?.name ?? currentPlan.name
+      : null);
   const statusLabel =
     team?.subscriptionStatus === 'trialing'
       ? t('dashboard.trialPeriod')
       : t('dashboard.billedMonthly');
 
   const formatMoney = (cents: number, currency: string) =>
-    new Intl.NumberFormat(locale === 'zh' ? 'zh-CN' : 'en-US', {
+    new Intl.NumberFormat(hreflangFor(locale), {
       style: 'currency',
       currency: currency.toUpperCase(),
       maximumFractionDigits: 2
     }).format(cents / 100);
-  const intervalLabels: Record<string, string> = locale === 'zh'
-    ? { month: '月', year: '年', week: '周', day: '天' }
-    : { month: 'month', year: 'year', week: 'week', day: 'day' };
+  const intervalLabels: Record<string, string> = {
+    month: t('pricing.intervalMonth'),
+    year: t('pricing.intervalYear'),
+    week: t('pricing.intervalWeek'),
+    day: t('pricing.intervalDay')
+  };
 
   return (
     <>
@@ -54,7 +63,7 @@ export default async function PricingPage() {
       {currentPlan && (
         <div className="plan-current-banner">
           <ShieldCheck size={16} />
-          <span>{t('dashboard.currentPlan')} <b>{localizePlan(currentPlan, locale).name}</b></span>
+          <span>{t('dashboard.currentPlan')} <b>{currentPlanName}</b></span>
           <small>{statusLabel}</small>
           <Link className="text-link" href={localizedPath('/dashboard', locale)}>
             {t('dashboard.manageSubscription')} <ArrowRight size={14} />
@@ -70,8 +79,8 @@ export default async function PricingPage() {
         </div>
       ) : (
         <div className="plan-grid">
-          {plans.map((plan, index) => {
-            const { name, description, features } = localizePlan(plan, locale);
+          {localizedPlans.map((plan, index) => {
+            const { name, description, features } = plan;
             const isCurrent = currentPlan?.id === plan.id;
             const isPopular = index === 1 && !isCurrent;
             return (

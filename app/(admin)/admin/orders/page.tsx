@@ -2,13 +2,16 @@ import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { hasStripeKey, listInvoicesForAdmin, listSubscriptionsForAdmin } from '@/lib/payments/stripe';
 import { SyncButton } from '../row-actions';
-import { t } from '@/lib/i18n';
+import { getServerT } from '@/lib/i18n-server';
 
 function formatMoney(cents: number, currency: string) {
   return `${(cents / 100).toFixed(2)} ${currency.toUpperCase()}`;
 }
 
-function daysUntil(date: Date | null): string {
+function daysUntil(
+  date: Date | null,
+  t: (key: string, fallback?: string) => string
+): string {
   if (!date) return '';
   const diff = date.getTime() - Date.now();
   const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
@@ -51,12 +54,14 @@ function Pager({
   prevCursor,
   nextCursor,
   prevHref,
-  nextHref
+  nextHref,
+  t
 }: {
   prevCursor: string | null;
   nextCursor: string | null;
   prevHref: string;
   nextHref: string;
+  t: (key: string, fallback?: string) => string;
 }) {
   const buttonClass =
     'rounded-md border border-gray-200 px-3 py-1.5 hover:bg-gray-50';
@@ -91,6 +96,7 @@ export default async function AdminOrdersPage({
 }: {
   searchParams: Promise<OrdersSearchParams>;
 }) {
+  const t = await getServerT();
   const params = await searchParams;
   const enabled = hasStripeKey();
   const [subscriptions, invoices] = await Promise.all([
@@ -143,9 +149,9 @@ export default async function AdminOrdersPage({
               {subscriptions.rows.map((sub) => {
                 const isTrialing = sub.status === 'trialing';
                 const periodLabel = isTrialing
-                  ? t('adminOrders.trialEnds').replace('{when}', daysUntil(sub.currentPeriodEnd))
+                  ? t('adminOrders.trialEnds').replace('{when}', daysUntil(sub.currentPeriodEnd, t))
                   : sub.currentPeriodEnd
-                    ? t('adminOrders.renewsAt').replace('{when}', daysUntil(sub.currentPeriodEnd))
+                    ? t('adminOrders.renewsAt').replace('{when}', daysUntil(sub.currentPeriodEnd, t))
                     : '—';
 
                 return (
@@ -202,6 +208,7 @@ export default async function AdminOrdersPage({
           </table>
         </CardContent>
         <Pager
+          t={t}
           prevCursor={subscriptions.prevEndingBefore}
           nextCursor={
             subscriptions.hasMore ? subscriptions.nextStartingAfter : null
@@ -302,6 +309,7 @@ export default async function AdminOrdersPage({
           </table>
         </CardContent>
         <Pager
+          t={t}
           prevCursor={invoices.prevEndingBefore}
           nextCursor={invoices.hasMore ? invoices.nextStartingAfter : null}
           prevHref={pageHref(params, {

@@ -6,7 +6,7 @@ import {
   hasStripeKey
 } from '../payments/stripe';
 import { db } from './drizzle';
-import { plans, teamMembers, teams, users } from './schema';
+import { plans, translations, teamMembers, teams, users } from './schema';
 import { hashPassword } from '@/lib/auth/session';
 
 const defaultPlans = [
@@ -60,6 +60,58 @@ async function createStripeProducts() {
   console.log('Stripe products and prices created successfully.');
 }
 
+// 内置套餐的中文翻译（seed 时写入 translations 表，读取走统一翻译链路）
+const planTranslationsZh: Record<
+  string,
+  { name: string; description: string; features: string[] }
+> = {
+  Base: {
+    name: '基础版',
+    description: '基础订阅套餐',
+    features: ['无限用量', '无限工作区成员', '邮件支持']
+  },
+  Plus: {
+    name: '进阶版',
+    description: '进阶订阅套餐',
+    features: [
+      '包含基础版全部功能，以及：',
+      '抢先体验新功能',
+      '7×24 小时支持 + Slack 通道'
+    ]
+  }
+};
+
+async function seedPlanTranslations(planId: number, planName: string) {
+  const zh = planTranslationsZh[planName];
+  if (!zh) return;
+  await db
+    .insert(translations)
+    .values([
+      {
+        entityType: 'plan',
+        entityId: String(planId),
+        field: 'name',
+        locale: 'zh',
+        value: zh.name
+      },
+      {
+        entityType: 'plan',
+        entityId: String(planId),
+        field: 'description',
+        locale: 'zh',
+        value: zh.description
+      },
+      {
+        entityType: 'plan',
+        entityId: String(planId),
+        field: 'features',
+        locale: 'zh',
+        value: zh.features
+      }
+    ])
+    .onConflictDoNothing();
+}
+
 async function seedPlans() {
   const products = hasStripeKey() ? await getStripeProducts() : [];
   const prices = hasStripeKey() ? await getStripePrices() : [];
@@ -72,6 +124,7 @@ async function seedPlans() {
       .limit(1);
 
     if (existing) {
+      await seedPlanTranslations(existing.id, plan.name);
       continue;
     }
 
@@ -80,18 +133,23 @@ async function seedPlans() {
       ? prices.find((item) => item.productId === product.id)
       : undefined;
 
-    await db.insert(plans).values({
-      name: plan.name,
-      description: plan.description,
-      stripeProductId: product?.id ?? null,
-      stripePriceId: price?.id ?? null,
-      amountCents: price?.unitAmount ?? plan.amountCents,
-      currency: price?.currency ?? 'usd',
-      interval: price?.interval ?? 'month',
-      trialDays: price?.trialPeriodDays ?? 7,
-      features: plan.features,
-      sortOrder: plan.sortOrder
-    });
+    const [created] = await db
+      .insert(plans)
+      .values({
+        name: plan.name,
+        description: plan.description,
+        stripeProductId: product?.id ?? null,
+        stripePriceId: price?.id ?? null,
+        amountCents: price?.unitAmount ?? plan.amountCents,
+        currency: price?.currency ?? 'usd',
+        interval: price?.interval ?? 'month',
+        trialDays: price?.trialPeriodDays ?? 7,
+        features: plan.features,
+        sortOrder: plan.sortOrder
+      })
+      .returning({ id: plans.id });
+
+    await seedPlanTranslations(created.id, plan.name);
   }
 
   console.log('Plans seeded.');

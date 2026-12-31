@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { requireAdmin } from '@/lib/auth/middleware';
-import { t } from '@/lib/i18n';
+import { getServerT } from '@/lib/i18n-server';
 import { getSupplierBySlug, getSupplierById } from '@/lib/intelligence/queries';
 import { parseId } from '@/lib/intelligence/http';
 import { StatusBadge } from '@/components/intelligence/status-badge';
@@ -13,6 +13,7 @@ export default async function AdminProviderDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const t = await getServerT();
   await requireAdmin();
   const id = parseId((await params).id);
   const supplier = await getSupplierById(id);

@@ -27,8 +27,8 @@ import { LocaleSwitcher } from '@/components/locale-switcher';
 import { useTheme } from '@/components/theme-provider';
 import { signOut } from '@/app/(login)/actions';
 import type { PublicUser } from '@/lib/db/schema';
-import type { AppSettings } from '@/lib/settings';
-import { localizeSettings } from '@/lib/i18n';
+import type { LocalizedSettings } from '@/lib/settings';
+import { stripLocalePrefix } from '@/lib/i18n';
 import { CompareOverlay, CompareProvider } from './compare';
 
 const fetcher = (url: string) => fetch(url).then((res) => res.json());
@@ -49,7 +49,7 @@ const PERSONAL = [
 ] as const;
 
 function normalizePath(pathname: string): string {
-  const stripped = pathname.replace(/^\/zh(?=\/|$)/, '');
+  const stripped = stripLocalePrefix(pathname);
   return stripped === '' ? '/' : stripped;
 }
 
@@ -62,10 +62,11 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [query, setQuery] = useState('');
   const { data: user } = useSWR<PublicUser>('/api/user', fetcher);
-  const { data: siteSettings } = useSWR<AppSettings>('/api/site-settings', fetcher);
-  const siteName = siteSettings
-    ? localizeSettings(siteSettings, locale).siteName
-    : 'API Intelligence';
+  const { data: siteSettings } = useSWR<LocalizedSettings>(
+    `/api/site-settings?locale=${locale}`,
+    fetcher
+  );
+  const siteName = siteSettings?.siteName ?? 'API Intelligence';
 
   const dark = resolvedTheme === 'dark';
 

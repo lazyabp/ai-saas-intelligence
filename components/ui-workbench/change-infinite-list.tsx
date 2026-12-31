@@ -119,7 +119,7 @@ export function ChangeInfiniteList({
                 <div className="pricing-change-name">
                   {row.modelSlug ? (
                     <Link href={localizedHref(`/models/${row.modelSlug}`)}><b>{row.modelName ?? row.modelSlug}</b></Link>
-                  ) : <b>Model #{row.modelId}</b>}
+                  ) : <b>{t('publicTable.model')} #{row.modelId}</b>}
                   <span className="change-provider">{row.rateType} · v#{row.versionNumber}</span>
                   <span className={`type-badge ${changeType === 'down' ? 'type-down' : ''}`}>
                     {row.delta ?? t('publicChanges.current')}

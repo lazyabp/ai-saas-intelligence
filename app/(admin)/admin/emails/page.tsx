@@ -1,18 +1,19 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { requireAdmin } from '@/lib/auth/middleware';
 import { getUser } from '@/lib/db/queries';
-import { t } from '@/lib/i18n';
+import { getServerT } from '@/lib/i18n-server';
 import { getResendFrom, isResendConfigured } from '@/lib/email/resend';
-import { listEmailTemplates } from '@/lib/email/service';
+import { listEmailTemplatesWithTranslations } from '@/lib/email/service';
 import { EMAIL_TEMPLATE_BY_CODE } from '@/lib/email/templates';
 import { EmailTemplateActions } from '@/components/intelligence/email-admin-forms';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminEmailTemplatesPage() {
+  const t = await getServerT();
   await requireAdmin();
   const [templates, admin] = await Promise.all([
-    listEmailTemplates(),
+    listEmailTemplatesWithTranslations(),
     getUser()
   ]);
   const configured = isResendConfigured();

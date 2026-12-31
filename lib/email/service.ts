@@ -1,14 +1,23 @@
 import 'server-only';
-import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
 import {
   emailLogs,
   emailTemplates,
   teamMembers,
+  translations as translationsTable,
   users,
-  type EmailTemplate
+  type EmailTemplate,
+  type NewTranslation
 } from '@/lib/db/schema';
 import type { Locale } from '@/lib/i18n';
+import { getTranslator } from '@/lib/i18n-dictionary';
+import { getFallbackChain, resolveLocale } from '@/lib/i18n-registry';
+import {
+  loadTranslations,
+  translateEntityValue,
+  writeTranslationValue
+} from '@/lib/i18n-translations';
 import { getAppSettings } from '@/lib/settings';
 import { isResendConfigured, sendResendEmail } from './resend';
 import {
@@ -17,6 +26,7 @@ import {
   renderTemplateText,
   wrapEmailHtml
 } from './templates';
+import { EMAIL_TEMPLATE_TRANSLATIONS } from './template-translations';
 
 export function appUrl(path: string): string {
   const base = (process.env.BASE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
@@ -35,7 +45,7 @@ export async function defaultVariables(): Promise<Record<string, string>> {
   };
 }
 
-/** Idempotently create default email templates for all supported event codes. */
+/** Idempotently create default email templates and their translation rows. */
 export async function seedEmailTemplates(): Promise<void> {
   for (const item of EMAIL_TEMPLATE_DEFAULTS) {
     await db
@@ -46,17 +56,88 @@ export async function seedEmailTemplates(): Promise<void> {
         description: item.description,
         subjectEn: item.subjectEn,
         bodyEn: item.bodyEn,
-        subjectZh: item.subjectZh,
-        bodyZh: item.bodyZh,
         enabled: true
       })
       .onConflictDoNothing({ target: emailTemplates.code });
+  }
+
+  const codes = EMAIL_TEMPLATE_DEFAULTS.map((item) => item.code);
+  const rows = await db
+    .select({ id: emailTemplates.id, code: emailTemplates.code })
+    .from(emailTemplates)
+    .where(inArray(emailTemplates.code, codes));
+
+  const values: NewTranslation[] = [];
+  for (const row of rows) {
+    const byLocale = EMAIL_TEMPLATE_TRANSLATIONS[row.code];
+    if (!byLocale) continue;
+    for (const [locale, fields] of Object.entries(byLocale)) {
+      if (fields.subject) {
+        values.push({
+          entityType: 'email_template',
+          entityId: String(row.id),
+          field: 'subject',
+          locale,
+          value: fields.subject
+        });
+      }
+      if (fields.body) {
+        values.push({
+          entityType: 'email_template',
+          entityId: String(row.id),
+          field: 'body',
+          locale,
+          value: fields.body
+        });
+      }
+    }
+  }
+  if (values.length > 0) {
+    await db
+      .insert(translationsTable)
+      .values(values)
+      .onConflictDoNothing({
+        target: [
+          translationsTable.entityType,
+          translationsTable.entityId,
+          translationsTable.field,
+          translationsTable.locale
+        ]
+      });
   }
 }
 
 export async function listEmailTemplates(): Promise<EmailTemplate[]> {
   await seedEmailTemplates();
   return db.select().from(emailTemplates).orderBy(emailTemplates.id);
+}
+
+export type EmailTemplateWithTranslations = EmailTemplate & {
+  subjectZh: string;
+  bodyZh: string;
+};
+
+/** Admin view: English source columns plus raw zh translations from the translations table. */
+export async function listEmailTemplatesWithTranslations(): Promise<
+  EmailTemplateWithTranslations[]
+> {
+  const templates = await listEmailTemplates();
+  if (templates.length === 0) return [];
+  const map = await loadTranslations({
+    entityType: 'email_template',
+    entityIds: templates.map((template) => template.id),
+    fields: ['subject', 'body'],
+    locales: ['zh']
+  });
+  const text = (id: number, field: string): string => {
+    const value = map.get(`${id}.${field}`);
+    return typeof value === 'string' ? value : '';
+  };
+  return templates.map((template) => ({
+    ...template,
+    subjectZh: text(template.id, 'subject'),
+    bodyZh: text(template.id, 'body')
+  }));
 }
 
 export async function getEmailTemplate(code: string): Promise<EmailTemplate | null> {
@@ -80,11 +161,38 @@ export async function updateEmailTemplate(
     enabled: boolean;
   }
 ): Promise<EmailTemplate | null> {
-  const [row] = await db
-    .update(emailTemplates)
-    .set({ ...data, updatedAt: new Date() })
-    .where(eq(emailTemplates.id, id))
-    .returning();
+  const row = await db.transaction(async (tx) => {
+    const [updated] = await tx
+      .update(emailTemplates)
+      .set({
+        name: data.name,
+        description: data.description ?? null,
+        subjectEn: data.subjectEn,
+        bodyEn: data.bodyEn,
+        enabled: data.enabled,
+        updatedAt: new Date()
+      })
+      .where(eq(emailTemplates.id, id))
+      .returning();
+    if (!updated) return null;
+    await writeTranslationValue({
+      entityType: 'email_template',
+      entityId: id,
+      field: 'subject',
+      locale: 'zh',
+      value: data.subjectZh,
+      executor: tx
+    });
+    await writeTranslationValue({
+      entityType: 'email_template',
+      entityId: id,
+      field: 'body',
+      locale: 'zh',
+      value: data.bodyZh,
+      executor: tx
+    });
+    return updated;
+  });
   return row ?? null;
 }
 
@@ -122,17 +230,49 @@ export type SendTemplateResult = {
 
 /** Never throws — callers must not have their core flow broken by email delivery. */
 export async function sendTemplateEmail(input: SendTemplateInput): Promise<SendTemplateResult> {
-  const locale: Locale = input.locale === 'zh' ? 'zh' : 'en';
+  const locale: Locale = await resolveLocale(input.locale);
   const variables = { ...(await defaultVariables()), ...input.variables };
   const template = await getEmailTemplate(input.code).catch((err) => {
     console.error('[email] Failed to load template:', err);
     return null;
   });
   const builtin = EMAIL_TEMPLATE_BY_CODE.get(input.code);
-  const subjectSource =
-    locale === 'zh' ? template?.subjectZh ?? builtin?.subjectZh : template?.subjectEn ?? builtin?.subjectEn;
-  const bodySource =
-    locale === 'zh' ? template?.bodyZh ?? builtin?.bodyZh : template?.bodyEn ?? builtin?.bodyEn;
+  const builtinLocalized = (
+    await getFallbackChain(locale)
+  )
+    .map((code) => EMAIL_TEMPLATE_TRANSLATIONS[input.code]?.[code])
+    .find((item): item is { subject?: string; body?: string } => Boolean(item));
+
+  let subjectSource: string | undefined;
+  let bodySource: string | undefined;
+  if (template) {
+    const templateTranslations = await loadTranslations({
+      entityType: 'email_template',
+      entityIds: [template.id],
+      fields: ['subject', 'body'],
+      locale
+    }).catch((err) => {
+      console.error('[email] Failed to load template translations:', err);
+      return new Map<string, unknown>();
+    });
+    subjectSource = translateEntityValue(
+      templateTranslations,
+      'email_template',
+      template.id,
+      'subject',
+      template.subjectEn
+    ) as string;
+    bodySource = translateEntityValue(
+      templateTranslations,
+      'email_template',
+      template.id,
+      'body',
+      template.bodyEn
+    ) as string;
+  } else {
+    subjectSource = builtinLocalized?.subject ?? builtin?.subjectEn;
+    bodySource = builtinLocalized?.body ?? builtin?.bodyEn;
+  }
 
   if (!subjectSource || !bodySource) {
     const error = `Unknown email template: ${input.code}`;
@@ -200,10 +340,12 @@ export async function sendTemplateEmail(input: SendTemplateInput): Promise<SendT
     return { ok: false, status: 'failed', error };
   }
 
+  const t = await getTranslator(locale);
   const html = wrapEmailHtml(
     renderTemplateText(bodySource, variables),
     String(variables.appName ?? 'API Intelligence'),
-    locale
+    locale,
+    t('shared.emailFooter', 'This is an automated message. Please do not reply.')
   );
   try {
     const { id } = await sendResendEmail({ to: input.to, subject, html });
@@ -235,21 +377,28 @@ export async function notifyUser(
   userId: number,
   code: string,
   variables?: Record<string, unknown>,
-  locale: Locale = 'en'
+  locale?: Locale
 ): Promise<SendTemplateResult> {
   try {
     const [user] = await db
-      .select({ email: users.email, name: users.name, deletedAt: users.deletedAt })
+      .select({
+        email: users.email,
+        name: users.name,
+        deletedAt: users.deletedAt,
+        locale: users.locale
+      })
       .from(users)
       .where(eq(users.id, userId))
       .limit(1);
     if (!user || user.deletedAt) {
       return { ok: false, status: 'skipped', error: 'User not found or deleted' };
     }
+    // 优先级：显式传入 → 用户偏好 users.locale → 默认语言
+    const resolved = await resolveLocale(locale ?? user.locale);
     return await sendTemplateEmail({
       code,
       to: user.email,
-      locale,
+      locale: resolved,
       variables: {
         userName: user.name || user.email.split('@')[0],
         userEmail: user.email,
@@ -267,7 +416,7 @@ export async function notifyTeamOwners(
   teamId: number,
   code: string,
   variables?: Record<string, unknown>,
-  locale: Locale = 'en'
+  locale?: Locale
 ): Promise<void> {
   try {
     const rows = await db

@@ -2,6 +2,7 @@
 
 import { z } from 'zod';
 import { validatedActionWithAdmin, type ActionState } from '@/lib/auth/middleware';
+import { isEnabledLocale } from '@/lib/i18n-registry';
 import {
   appUrl,
   sendTemplateEmail,
@@ -44,7 +45,7 @@ export const updateEmailTemplateAction: (
 
 const testEmailSchema = z.object({
   code: z.string().min(1).max(64),
-  locale: z.enum(['en', 'zh']),
+  locale: z.string().trim().min(2).max(16),
   to: z.string().email()
 });
 
@@ -54,6 +55,9 @@ export const sendTestEmailAction: (
 ) => Promise<ActionState> = validatedActionWithAdmin(
   testEmailSchema,
   async (data) => {
+    if (!(await isEnabledLocale(data.locale))) {
+      return { error: 'Unsupported locale.' };
+    }
     const result = await sendTemplateEmail({
       code: data.code,
       locale: data.locale,

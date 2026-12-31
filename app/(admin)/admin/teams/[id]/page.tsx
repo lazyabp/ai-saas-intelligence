@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { requireAdmin } from '@/lib/auth/middleware';
 import { getTeamDetailForAdmin } from '@/lib/db/queries';
 import { ArrowLeft, Crown, UserCircle2, Mail } from 'lucide-react';
-import { t } from '@/lib/i18n';
+import { getServerT } from '@/lib/i18n-server';
 
 const statusColors: Record<string, string> = {
   active: 'text-green-600 bg-green-50',
@@ -29,6 +29,7 @@ export default async function AdminTeamDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const t = await getServerT();
   await requireAdmin();
   const { id } = await params;
   const teamId = Number.parseInt(id, 10);

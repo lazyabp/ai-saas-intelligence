@@ -1,25 +1,38 @@
 import 'server-only';
 import { db } from '@/lib/db/drizzle';
 import { settings } from '@/lib/db/schema';
+import type { Locale } from '@/lib/i18n';
+import {
+  TRANSLATABLE_SETTING_KEYS,
+  type TranslatableSettingKey
+} from '@/lib/i18n-entities';
+import {
+  loadTranslations,
+  translateEntityValue
+} from '@/lib/i18n-translations';
 
 export const DEFAULT_SETTINGS = {
   siteName: 'API Intelligence',
-  siteNameZh: 'API Intelligence',
   announcement: '',
-  announcementZh: '',
   signupEnabled: true,
   homeTitle: 'AI API Pricing & Cost Intelligence',
-  homeTitleZh: 'AI API 定价与成本情报',
   homeKeywords: 'ai api pricing, model costs, llm comparison, cost calculator',
-  homeKeywordsZh: 'AI API 定价, 模型成本, 大模型对比, 成本计算器',
   homeDescription:
-    'Compare verified AI API pricing, inspect rate conditions, and estimate costs across providers and models.',
-  homeDescriptionZh:
-    '对比已核实的 AI API 定价、查看费率条件，并估算跨供应商与模型的调用成本。'
+    'Compare verified AI API pricing, inspect rate conditions, and estimate costs across providers and models.'
 };
 
 export type AppSettings = typeof DEFAULT_SETTINGS;
 
+export type LocalizedSettings = {
+  siteName: string;
+  announcement: string;
+  homeTitle: string;
+  homeKeywords: string;
+  homeDescription: string;
+  signupEnabled: boolean;
+};
+
+/** Source-language (English) settings stored in the `settings` key/value table. */
 export async function getAppSettings(): Promise<AppSettings> {
   // Single query and no module-level cache: admin settings changes take effect
   // immediately on the next request, including in long-running production processes.
@@ -31,25 +44,73 @@ export async function getAppSettings(): Promise<AppSettings> {
   };
   const signupEnabled = values.get('signupEnabled');
   const announcement = values.get('announcement');
-  const announcementZh = values.get('announcementZh');
 
   return {
     siteName: text('siteName', DEFAULT_SETTINGS.siteName),
-    siteNameZh: text('siteNameZh', DEFAULT_SETTINGS.siteNameZh),
     announcement: typeof announcement === 'string' ? announcement : '',
-    announcementZh: typeof announcementZh === 'string' ? announcementZh : '',
     signupEnabled:
       typeof signupEnabled === 'boolean'
         ? signupEnabled
         : signupEnabled !== 'false',
     homeTitle: text('homeTitle', DEFAULT_SETTINGS.homeTitle),
-    homeTitleZh: text('homeTitleZh', DEFAULT_SETTINGS.homeTitleZh),
     homeKeywords: text('homeKeywords', DEFAULT_SETTINGS.homeKeywords),
-    homeKeywordsZh: text('homeKeywordsZh', DEFAULT_SETTINGS.homeKeywordsZh),
-    homeDescription: text('homeDescription', DEFAULT_SETTINGS.homeDescription),
-    homeDescriptionZh: text(
-      'homeDescriptionZh',
-      DEFAULT_SETTINGS.homeDescriptionZh
-    )
+    homeDescription: text('homeDescription', DEFAULT_SETTINGS.homeDescription)
   };
+}
+
+/**
+ * Localized settings for display: prefers translations rows (fallback chain:
+ * locale → fallback_code → default → en) and falls back to the English source row.
+ */
+export async function getLocalizedSettings(
+  locale: Locale
+): Promise<LocalizedSettings> {
+  const [base, translations] = await Promise.all([
+    getAppSettings(),
+    loadTranslations({
+      entityType: 'setting',
+      entityIds: [...TRANSLATABLE_SETTING_KEYS],
+      fields: ['value'],
+      locale
+    }).catch((error) => {
+      console.error('[i18n] Failed to load setting translations:', error);
+      return new Map<string, unknown>();
+    })
+  ]);
+
+  const pick = (key: TranslatableSettingKey): string => {
+    const source = base[key];
+    const value = translateEntityValue(translations, 'setting', key, 'value', source);
+    return typeof value === 'string' ? value : source;
+  };
+
+  return {
+    siteName: pick('siteName'),
+    announcement: pick('announcement'),
+    homeTitle: pick('homeTitle'),
+    homeKeywords: pick('homeKeywords'),
+    homeDescription: pick('homeDescription'),
+    signupEnabled: base.signupEnabled
+  };
+}
+
+/**
+ * Raw (non-fallback) setting translations for a specific locale, used by the
+ * admin settings form so empty values stay visible/editable for that locale.
+ */
+export async function getSettingsTranslations(
+  locale: Locale
+): Promise<Record<TranslatableSettingKey, string>> {
+  const map = await loadTranslations({
+    entityType: 'setting',
+    entityIds: [...TRANSLATABLE_SETTING_KEYS],
+    fields: ['value'],
+    locales: [locale]
+  });
+  const result = {} as Record<TranslatableSettingKey, string>;
+  for (const key of TRANSLATABLE_SETTING_KEYS) {
+    const value = map.get(`${key}.value`);
+    result[key] = typeof value === 'string' ? value : '';
+  }
+  return result;
 }

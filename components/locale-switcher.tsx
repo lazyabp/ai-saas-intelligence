@@ -9,10 +9,10 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
 import { useI18n } from './locale-provider';
-import { LOCALES, LOCALE_LABELS } from '@/lib/i18n';
 
 export function LocaleSwitcher() {
-  const { locale, setLocale, t } = useI18n();
+  const { locale, locales, setLocale, t } = useI18n();
+  const current = locales.find((item) => item.code === locale);
 
   return (
     <DropdownMenu>
@@ -24,18 +24,18 @@ export function LocaleSwitcher() {
           aria-label={t('nav.language')}
         >
           <Languages className="h-4 w-4" aria-hidden="true" />
-          <span>{LOCALE_LABELS[locale]}</span>
+          <span>{current?.nativeLabel ?? current?.label ?? locale}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-[140px]">
-        {LOCALES.map((code) => (
+        {locales.map((item) => (
           <DropdownMenuItem
-            key={code}
-            onSelect={() => setLocale(code)}
+            key={item.code}
+            onSelect={() => setLocale(item.code)}
             className="cursor-pointer flex items-center justify-between gap-4"
           >
-            <span>{LOCALE_LABELS[code]}</span>
-            {locale === code && (
+            <span>{item.nativeLabel || item.label}</span>
+            {locale === item.code && (
               <Check className="h-4 w-4 text-orange-500" aria-hidden="true" />
             )}
           </DropdownMenuItem>

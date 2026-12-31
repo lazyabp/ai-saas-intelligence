@@ -7,8 +7,8 @@ import '../ui-workbench.css';
 import { PublicShell } from '@/components/ui-workbench/shell';
 import { Button } from '@/components/ui/button';
 import { CircleIcon, Home, LogOut, LayoutDashboard } from 'lucide-react';
-import type { AppSettings } from '@/lib/settings';
-import { localizeSettings } from '@/lib/i18n';
+import type { LocalizedSettings } from '@/lib/settings';
+import { stripLocalePrefix } from '@/lib/i18n';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -99,13 +99,11 @@ function UserMenu() {
 
 function Header() {
   const { localizedHref, t, locale } = useI18n();
-  const { data: settings } = useSWR<AppSettings>(
-    '/api/site-settings',
+  const { data: settings } = useSWR<LocalizedSettings>(
+    `/api/site-settings?locale=${locale}`,
     fetcher
   );
-  const siteName = settings
-    ? localizeSettings(settings, locale).siteName
-    : 'API Intelligence';
+  const siteName = settings?.siteName ?? 'API Intelligence';
   return (
     <header className="border-b border-gray-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
@@ -151,7 +149,7 @@ function Header() {
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? '/';
-  const normalized = pathname.replace(/^\/zh(?=\/|$)/, '') || '/';
+  const normalized = stripLocalePrefix(pathname) || '/';
   // Member center (/dashboard/**) keeps the original layout.
   const legacy =
     normalized === '/dashboard' ||

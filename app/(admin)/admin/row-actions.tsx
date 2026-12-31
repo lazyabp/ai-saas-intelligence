@@ -11,7 +11,7 @@ import {
   syncOrders,
   togglePlan
 } from './actions';
-import { t } from '@/lib/i18n';
+import { t } from '@/components/locale-provider';
 
 type ActionState = { error?: string; success?: string };
 

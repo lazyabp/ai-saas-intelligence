@@ -7,9 +7,30 @@ import {
   integer,
   jsonb,
   boolean,
+  uniqueIndex,
+  index,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { relations } from 'drizzle-orm';
+
+export const locales = pgTable(
+  'locales',
+  {
+    code: varchar('code', { length: 16 }).primaryKey(),
+    label: varchar('label', { length: 64 }).notNull(),
+    nativeLabel: varchar('native_label', { length: 64 }).notNull(),
+    direction: varchar('direction', { length: 3 }).notNull().default('ltr'),
+    enabled: boolean('enabled').notNull().default(true),
+    isDefault: boolean('is_default').notNull().default(false),
+    fallbackCode: varchar('fallback_code', { length: 16 }),
+    sortOrder: integer('sort_order').notNull().default(0),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('locales_single_default').on(table.isDefault).where(sql`${table.isDefault} = true`),
+  ]
+);
 
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
@@ -22,6 +43,8 @@ export const users = pgTable('users', {
   oauthId: varchar('oauth_id', { length: 255 }),
   role: varchar('role', { length: 20 }).notNull().default('member'),
   platformRole: varchar('platform_role', { length: 20 }).notNull().default('user'),
+  // 用户语言偏好（locales.code），空则按请求上下文/默认语言
+  locale: varchar('locale', { length: 16 }),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
   deletedAt: timestamp('deleted_at'),
@@ -80,9 +103,7 @@ export const invitations = pgTable('invitations', {
 export const plans = pgTable('plans', {
   id: serial('id').primaryKey(),
   name: varchar('name', { length: 50 }).notNull(),
-  nameZh: varchar('name_zh', { length: 50 }),
   description: text('description'),
-  descriptionZh: text('description_zh'),
   stripeProductId: text('stripe_product_id').unique(),
   stripePriceId: text('stripe_price_id').unique(),
   amountCents: integer('amount_cents').notNull(),
@@ -91,9 +112,6 @@ export const plans = pgTable('plans', {
   trialDays: integer('trial_days').notNull().default(7),
   features: jsonb('features')
     .notNull()
-    .default(sql`'[]'::jsonb`),
-  featuresZh: jsonb('features_zh')
-    .$type<string[]>()
     .default(sql`'[]'::jsonb`),
   sortOrder: integer('sort_order').notNull().default(0),
   active: boolean('active').notNull().default(true),
@@ -107,6 +125,34 @@ export const settings = pgTable('settings', {
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 });
 
+// 动态内容翻译（多态 EAV）：任意新增语言零 DDL。
+// 英文源文案保留在实体原表列中作为兜底，其它语言存放于此表。
+export const translations = pgTable(
+  'translations',
+  {
+    id: serial('id').primaryKey(),
+    entityType: varchar('entity_type', { length: 64 }).notNull(),
+    entityId: varchar('entity_id', { length: 128 }).notNull(),
+    field: varchar('field', { length: 64 }).notNull(),
+    locale: varchar('locale', { length: 16 })
+      .notNull()
+      .references(() => locales.code, { onDelete: 'cascade' }),
+    value: jsonb('value').notNull(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+    updatedBy: integer('updated_by').references(() => users.id),
+  },
+  (table) => [
+    uniqueIndex('translations_unique').on(
+      table.entityType,
+      table.entityId,
+      table.field,
+      table.locale
+    ),
+    index('translations_lookup_idx').on(table.entityType, table.entityId),
+    index('translations_locale_idx').on(table.entityType, table.locale),
+  ]
+);
+
 export const emailTemplates = pgTable('email_templates', {
   id: serial('id').primaryKey(),
   code: varchar('code', { length: 64 }).notNull().unique(),
@@ -114,8 +160,6 @@ export const emailTemplates = pgTable('email_templates', {
   description: text('description'),
   subjectEn: varchar('subject_en', { length: 255 }).notNull(),
   bodyEn: text('body_en').notNull(),
-  subjectZh: varchar('subject_zh', { length: 255 }).notNull(),
-  bodyZh: text('body_zh').notNull(),
   enabled: boolean('enabled').notNull().default(true),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
@@ -203,6 +247,8 @@ export type NewInvitation = typeof invitations.$inferInsert;
 export type Plan = typeof plans.$inferSelect;
 export type NewPlan = typeof plans.$inferInsert;
 export type Setting = typeof settings.$inferSelect;
+export type Translation = typeof translations.$inferSelect;
+export type NewTranslation = typeof translations.$inferInsert;
 export type EmailTemplate = typeof emailTemplates.$inferSelect;
 export type NewEmailTemplate = typeof emailTemplates.$inferInsert;
 export type EmailLog = typeof emailLogs.$inferSelect;

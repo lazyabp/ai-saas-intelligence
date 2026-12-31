@@ -4,7 +4,7 @@ import { Input } from '@/components/ui/input';
 import { requireAdmin } from '@/lib/auth/middleware';
 import { listTeamsForAdmin } from '@/lib/db/queries';
 import { TeamRowActions } from '../row-actions';
-import { t } from '@/lib/i18n';
+import { getServerT } from '@/lib/i18n-server';
 
 const statusColors: Record<string, string> = {
   active: 'text-green-600 bg-green-50',
@@ -27,6 +27,7 @@ export default async function AdminTeamsPage({
 }: {
   searchParams: Promise<{ q?: string; page?: string }>;
 }) {
+  const t = await getServerT();
   await requireAdmin();
   const params = await searchParams;
   const q = params.q ?? '';

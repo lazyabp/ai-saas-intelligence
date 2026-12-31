@@ -20,7 +20,8 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { Loader2, PlusCircle } from 'lucide-react';
 import { useI18n } from '@/components/locale-provider';
-import { localizePlan, type LocalizablePlan } from '@/lib/i18n';
+
+type DashboardPlan = { id: number; name: string; baseName: string };
 
 type ActionState = {
   error?: string;
@@ -43,13 +44,14 @@ function SubscriptionSkeleton() {
 function ManageSubscription() {
   const { t, locale } = useI18n();
   const { data: teamData } = useSWR<TeamDataWithMembers>('/api/team', fetcher);
-  const { data: plansData } = useSWR<{ plans: LocalizablePlan[] }>('/api/plans', fetcher);
-  const matchedPlan = plansData?.plans?.find(
-    (p) => p.id === teamData?.planId || p.name === teamData?.planName
+  const { data: plansData } = useSWR<{ plans: DashboardPlan[] }>(
+    `/api/plans?locale=${locale}`,
+    fetcher
   );
-  const planName = matchedPlan
-    ? localizePlan(matchedPlan, locale).name
-    : teamData?.planName;
+  const matchedPlan = plansData?.plans?.find(
+    (p) => p.id === teamData?.planId || p.baseName === teamData?.planName
+  );
+  const planName = matchedPlan ? matchedPlan.name : teamData?.planName;
 
   return (
     <Card className="mb-8">

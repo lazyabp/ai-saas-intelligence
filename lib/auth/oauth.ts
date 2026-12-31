@@ -288,12 +288,14 @@ export async function resolveOAuthUser(
     throw new Error('Sign-ups are currently disabled.');
   }
 
+  const locale = await getServerLocale().catch(() => 'en' as const);
   const newUser: NewUser = {
     email: info.email,
     name: info.name,
     oauthProvider: provider,
     oauthId: info.oauthId,
-    role: 'owner'
+    role: 'owner',
+    locale
   };
 
   const [createdUser] = await db.insert(users).values(newUser).returning();
@@ -319,7 +321,6 @@ export async function resolveOAuthUser(
   };
   await db.insert(activityLogs).values(activity);
 
-  const locale = await getServerLocale().catch(() => 'en' as const);
   await notifyUser(createdUser.id, 'welcome', {}, locale);
 
   return createdUser;

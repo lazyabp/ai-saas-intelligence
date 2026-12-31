@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { getServerLocale, getServerT } from '@/lib/i18n-server';
-import { localizeSettings, localizedPath } from '@/lib/i18n';
-import { getAppSettings } from '@/lib/settings';
+import { localizedPath } from '@/lib/i18n';
+import { getLocalizedSettings } from '@/lib/settings';
 import { listModels, listSuppliers } from '@/lib/intelligence/queries';
 import { modelQuerySchema, supplierQuerySchema } from '@/lib/intelligence/validation';
 import { getPublicPriceRows } from '@/lib/pricing/queries';
@@ -24,7 +24,7 @@ import { Activity, ArrowRight, Calculator, Check, Layers3, ShieldCheck, Table2 }
 import Link from 'next/link';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const s = localizeSettings(await getAppSettings(), await getServerLocale());
+  const s = await getLocalizedSettings(await getServerLocale());
   const baseUrl = process.env.BASE_URL ?? 'http://localhost:3000';
   return {
     title: { absolute: s.homeTitle },
@@ -64,7 +64,7 @@ export default async function HomePage() {
         : null;
       return {
         key: String(p.priceVersionId),
-        modelName: modelLabels.get(p.modelId)?.name ?? `Model #${p.modelId}`,
+        modelName: modelLabels.get(p.modelId)?.name ?? `${t('publicTable.model')} #${p.modelId}`,
         modelSlug: modelLabels.get(p.modelId)?.slug,
         providerName: modelLabels.get(p.modelId)?.supplierName ?? '',
         date: p.effectiveFrom.slice(0, 10),
@@ -73,7 +73,7 @@ export default async function HomePage() {
         delta,
         changeType: delta !== null && delta.startsWith('-') ? 'down' : 'up',
         sourceUrl: p.sourceUrl,
-        note: p.changeReason ?? 'verified price version'
+        note: p.changeReason ?? t('workbench.verifiedVersion')
       };
     });
 
@@ -94,7 +94,7 @@ export default async function HomePage() {
     .filter((p) => p.rateType === 'input_tokens' || p.rateType === 'output_tokens')
     .slice(0, 3)
     .map((p) => ({
-      label: p.modelName ?? p.modelSlug ?? `Model #${p.modelId}`,
+      label: p.modelName ?? p.modelSlug ?? `${t('publicTable.model')} #${p.modelId}`,
       amount: `${p.currency} ${p.amount} / ${p.unitQuantity} ${p.billingUnit}`,
       width: `${Math.min(100, Math.max(12, Number(p.amount) * 30 + 12))}%`
     }));
@@ -185,13 +185,15 @@ export default async function HomePage() {
             <div><span className="section-kicker">{t('workbench.historyTitle')}</span><h3>{t('workbench.costTrend')}</h3></div>
             <span className="period-select">{t('workbench.lastVerified')}: {lastVerified}</span>
           </div>
-          <PriceChart points={chartPoints} inputLabel="input_tokens" outputLabel="output_tokens" note={t('publicHome.priceTableNote')} />
+          <PriceChart points={chartPoints} inputLabel="input_tokens" outputLabel="output_tokens" note={t('publicHome.priceTableNote')} emptyLabels={{ title: t('workbench.noPriceHistoryTitle'), body: t('workbench.noPriceHistoryBody') }} />
         </div>
         <CalculatorTeaser
           title={t('pricingIntel.calculatorTitle')}
           body={t('pricingIntel.calculatorSubtitle')}
           href="/calculator"
           label={t('pricingIntel.calculate')}
+          kicker={t('workbench.costPlanning')}
+          foot={t('workbench.decimalEstimates')}
           locale={locale}
         />
       </div>
@@ -201,7 +203,21 @@ export default async function HomePage() {
         title={t('workbench.recentChanges')}
         action={<TextLink href="/changes" locale={locale}>{t('workbench.viewAllChanges')}</TextLink>}
       />
-      <div className="panel"><ChangeList items={changeItems} compact locale={locale} /></div>
+      <div className="panel">
+        <ChangeList
+          items={changeItems}
+          compact
+          locale={locale}
+          labels={{
+            noChangesTitle: t('workbench.noChangesTitle'),
+            noChangesBody: t('workbench.noChangesBody'),
+            verifiedVersion: t('workbench.verifiedVersion'),
+            newRate: t('workbench.newRate'),
+            modelDetail: t('workbench.modelDetail'),
+            officialSource: t('workbench.officialSource')
+          }}
+        />
+      </div>
 
       <SectionHead
         kicker={t('workbench.providerCoverage')}
@@ -212,6 +228,12 @@ export default async function HomePage() {
       <ProviderCards
         locale={locale}
         verifiedLabel={t('intelligence.verified')}
+        labels={{
+          noProvidersTitle: t('workbench.noProvidersFound'),
+          noProvidersBody: t('workbench.adjustFilters'),
+          modelCountOne: t('workbench.modelCountOne'),
+          modelCountMany: t('workbench.modelCountMany')
+        }}
         items={providersPage.rows.slice(0, 8).map((p) => ({
           slug: p.slug,
           name: p.name,

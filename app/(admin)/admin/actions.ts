@@ -5,6 +5,10 @@ import { z } from 'zod';
 import { and, eq, sql } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
 import { plans, settings, teams, teamMembers, users } from '@/lib/db/schema';
+import {
+  deleteEntityTranslations,
+  writeTranslationValue
+} from '@/lib/i18n-translations';
 import { validatedActionWithAdmin } from '@/lib/auth/middleware';
 import { getUser } from '@/lib/db/queries';
 import { cancelStripeSubscription, createPlanInStripe, hasStripeKey, syncPlanInStripe, syncSubscriptionsFromStripe } from '@/lib/payments/stripe';
@@ -36,7 +40,7 @@ const planSchema = z.object({
 
 export const savePlan = validatedActionWithAdmin(
   planSchema,
-  async (data) => {
+  async (data, _formData, admin) => {
     const splitLines = (value: string) =>
       value
         .split('\n')
@@ -46,11 +50,12 @@ export const savePlan = validatedActionWithAdmin(
     const featuresZh = splitLines(data.featuresZh);
 
     if (data.id) {
+      const planId = data.id;
       // ─── UPDATE 模式 ───
       const [existing] = await db
         .select()
         .from(plans)
-        .where(eq(plans.id, data.id))
+        .where(eq(plans.id, planId))
         .limit(1);
 
       if (!existing) {
@@ -76,25 +81,52 @@ export const savePlan = validatedActionWithAdmin(
         priceId = synced.priceId;
       }
 
-      await db
-        .update(plans)
-        .set({
-          name: data.name,
-          nameZh: data.nameZh.trim() || null,
-          description: data.description ?? null,
-          descriptionZh: data.descriptionZh.trim() || null,
-          amountCents: data.amountCents,
-          currency: data.currency.toLowerCase(),
-          interval: data.interval,
-          trialDays: data.trialDays,
-          features,
-          featuresZh,
-          sortOrder: data.sortOrder,
-          stripePriceId: priceId,
-          stripeProductId: productId,
-          updatedAt: new Date()
-        })
-        .where(eq(plans.id, data.id));
+      await db.transaction(async (tx) => {
+        await tx
+          .update(plans)
+          .set({
+            name: data.name,
+            description: data.description ?? null,
+            amountCents: data.amountCents,
+            currency: data.currency.toLowerCase(),
+            interval: data.interval,
+            trialDays: data.trialDays,
+            features,
+            sortOrder: data.sortOrder,
+            stripePriceId: priceId,
+            stripeProductId: productId,
+            updatedAt: new Date()
+          })
+          .where(eq(plans.id, planId));
+
+        await writeTranslationValue({
+          entityType: 'plan',
+          entityId: planId,
+          field: 'name',
+          locale: 'zh',
+          value: data.nameZh.trim(),
+          updatedBy: admin.id,
+          executor: tx
+        });
+        await writeTranslationValue({
+          entityType: 'plan',
+          entityId: planId,
+          field: 'description',
+          locale: 'zh',
+          value: data.descriptionZh.trim(),
+          updatedBy: admin.id,
+          executor: tx
+        });
+        await writeTranslationValue({
+          entityType: 'plan',
+          entityId: planId,
+          field: 'features',
+          locale: 'zh',
+          value: featuresZh,
+          updatedBy: admin.id,
+          executor: tx
+        });
+      });
 
       revalidateAdmin();
       return { success: `Plan "${data.name}" updated.` };
@@ -117,24 +149,52 @@ export const savePlan = validatedActionWithAdmin(
       priceId = created.priceId;
     }
 
-    const [created] = await db
-      .insert(plans)
-      .values({
-        name: data.name,
-        nameZh: data.nameZh.trim() || null,
-        description: data.description ?? null,
-        descriptionZh: data.descriptionZh.trim() || null,
-        stripeProductId: productId,
-        stripePriceId: priceId,
-        amountCents: data.amountCents,
-        currency: data.currency.toLowerCase(),
-        interval: data.interval,
-        trialDays: data.trialDays,
-        features,
-        featuresZh,
-        sortOrder: data.sortOrder
-      })
-      .returning();
+    const created = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(plans)
+        .values({
+          name: data.name,
+          description: data.description ?? null,
+          stripeProductId: productId,
+          stripePriceId: priceId,
+          amountCents: data.amountCents,
+          currency: data.currency.toLowerCase(),
+          interval: data.interval,
+          trialDays: data.trialDays,
+          features,
+          sortOrder: data.sortOrder
+        })
+        .returning();
+
+      await writeTranslationValue({
+        entityType: 'plan',
+        entityId: row.id,
+        field: 'name',
+        locale: 'zh',
+        value: data.nameZh.trim(),
+        updatedBy: admin.id,
+        executor: tx
+      });
+      await writeTranslationValue({
+        entityType: 'plan',
+        entityId: row.id,
+        field: 'description',
+        locale: 'zh',
+        value: data.descriptionZh.trim(),
+        updatedBy: admin.id,
+        executor: tx
+      });
+      await writeTranslationValue({
+        entityType: 'plan',
+        entityId: row.id,
+        field: 'features',
+        locale: 'zh',
+        value: featuresZh,
+        updatedBy: admin.id,
+        executor: tx
+      });
+      return row;
+    });
 
     revalidateAdmin();
     return { success: `Plan "${created.name}" created.` };
@@ -172,11 +232,14 @@ export const deletePlan = validatedActionWithAdmin(
   planIdSchema,
   async (data) => {
     // teams.plan_id 有外键，先解绑再删除，避免外键约束报错。
-    await db
-      .update(teams)
-      .set({ planId: null })
-      .where(eq(teams.planId, data.id));
-    await db.delete(plans).where(eq(plans.id, data.id));
+    await db.transaction(async (tx) => {
+      await deleteEntityTranslations('plan', data.id, tx);
+      await tx
+        .update(teams)
+        .set({ planId: null })
+        .where(eq(teams.planId, data.id));
+      await tx.delete(plans).where(eq(plans.id, data.id));
+    });
     revalidateAdmin();
     return { success: 'Plan removed from this database. Stripe objects stay untouched.' };
   }
@@ -246,30 +309,45 @@ const settingsSchema = z.object({
 
 export const saveSettings = validatedActionWithAdmin(
   settingsSchema,
-  async (data) => {
-    const values: Record<string, unknown> = {
+  async (data, _formData, admin) => {
+    const baseValues: Record<string, unknown> = {
       siteName: data.siteName.trim(),
-      siteNameZh: data.siteNameZh.trim(),
       announcement: data.announcement.trim(),
-      announcementZh: data.announcementZh.trim(),
       signupEnabled: data.signupEnabled === 'true',
       homeTitle: data.homeTitle.trim(),
-      homeTitleZh: data.homeTitleZh.trim(),
       homeKeywords: data.homeKeywords.trim(),
-      homeKeywordsZh: data.homeKeywordsZh.trim(),
-      homeDescription: data.homeDescription.trim(),
-      homeDescriptionZh: data.homeDescriptionZh.trim()
+      homeDescription: data.homeDescription.trim()
+    };
+    const zhValues: Record<string, string> = {
+      siteName: data.siteNameZh.trim(),
+      announcement: data.announcementZh.trim(),
+      homeTitle: data.homeTitleZh.trim(),
+      homeKeywords: data.homeKeywordsZh.trim(),
+      homeDescription: data.homeDescriptionZh.trim()
     };
 
-    for (const [key, value] of Object.entries(values)) {
-      await db
-        .insert(settings)
-        .values({ key, value })
-        .onConflictDoUpdate({
-          target: settings.key,
-          set: { value, updatedAt: new Date() }
+    await db.transaction(async (tx) => {
+      for (const [key, value] of Object.entries(baseValues)) {
+        await tx
+          .insert(settings)
+          .values({ key, value })
+          .onConflictDoUpdate({
+            target: settings.key,
+            set: { value, updatedAt: new Date() }
+          });
+      }
+      for (const [key, value] of Object.entries(zhValues)) {
+        await writeTranslationValue({
+          entityType: 'setting',
+          entityId: key,
+          field: 'value',
+          locale: 'zh',
+          value,
+          updatedBy: admin.id,
+          executor: tx
         });
-    }
+      }
+    });
 
     revalidatePath('/');
     revalidatePath('/admin/settings');

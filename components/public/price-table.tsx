@@ -153,7 +153,7 @@ export function PriceTable({
                       {row.modelName ?? row.modelSlug}
                     </Link>
                   ) : (
-                    <span className="text-gray-700">Model #{row.modelId}</span>
+                    <span className="text-gray-700">{labels.model} #{row.modelId}</span>
                   )}
                   {row.supplierName && (
                     <div className="text-[11px] text-gray-500">{row.supplierName}</div>

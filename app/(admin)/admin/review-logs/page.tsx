@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { requireAdmin } from '@/lib/auth/middleware';
-import { t } from '@/lib/i18n';
+import { getServerT } from '@/lib/i18n-server';
 import { searchParamsToRecord } from '@/lib/intelligence/http';
 import { listReviewLogsPage } from '@/lib/collection/queries';
 import { Pagination } from '@/components/intelligence/pagination';
@@ -25,6 +25,7 @@ export default async function AdminReviewLogsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const t = await getServerT();
   await requireAdmin();
   const q = searchParamsToRecord(await searchParams);
   const logs = await listReviewLogsPage({ page: parsePage(q.page), pageSize: PAGE_SIZE });

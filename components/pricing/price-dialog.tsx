@@ -1,6 +1,6 @@
 'use client';
 
-import { t } from '@/lib/i18n';
+import { t } from '@/components/locale-provider';
 import { AdminDialog } from '@/components/intelligence/admin-dialog';
 import { PriceForm } from './admin-forms';
 

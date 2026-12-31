@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { requireAdmin } from '@/lib/auth/middleware';
-import { t } from '@/lib/i18n';
+import { getServerT } from '@/lib/i18n-server';
 import { listSources } from '@/lib/intelligence/queries';
 import { sourceQuerySchema } from '@/lib/intelligence/validation';
 import { getPriceById, listPriceHistory } from '@/lib/pricing/queries';
@@ -13,6 +13,7 @@ export default async function AdminPriceDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const t = await getServerT();
   await requireAdmin();
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();

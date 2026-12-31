@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Pencil, Plus, Upload, X } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { t } from '@/lib/i18n';
+import { t } from '@/components/locale-provider';
 
 export function AdminDialog({
   triggerLabel,

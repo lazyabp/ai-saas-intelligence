@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { requireAdmin } from '@/lib/auth/middleware';
 import { listUsersForAdmin } from '@/lib/db/queries';
 import { UserRowActions } from '../row-actions';
-import { t } from '@/lib/i18n';
+import { getServerT } from '@/lib/i18n-server';
 
 function formatDate(value: Date | string | null) {
   const date = value instanceof Date ? value : value ? new Date(value) : null;
@@ -21,6 +21,7 @@ export default async function AdminUsersPage({
 }: {
   searchParams: Promise<{ q?: string; page?: string }>;
 }) {
+  const t = await getServerT();
   const admin = await requireAdmin();
   const params = await searchParams;
   const q = params.q ?? '';

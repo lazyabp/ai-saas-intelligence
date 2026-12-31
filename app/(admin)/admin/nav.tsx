@@ -3,24 +3,24 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Activity, Building2, CreditCard, Database, Layers, LayoutDashboard, Mail, Settings, Users, Box, Tag, Radar, ClipboardCheck, ScrollText } from 'lucide-react';
-import { t } from '@/lib/i18n';
+import { useI18n } from '@/components/locale-provider';
 
 const navItems = [
-  { href: '/admin', icon: LayoutDashboard, label: t('adminNav.overview') },
-  { href: '/admin/plans', icon: Layers, label: t('adminNav.plans') },
-  { href: '/admin/orders', icon: CreditCard, label: t('adminNav.orders') },
-  { href: '/admin/users', icon: Users, label: t('adminNav.users') },
-  { href: '/admin/teams', icon: Building2, label: t('adminNav.teams') },
-  { href: '/admin/settings', icon: Settings, label: t('adminNav.settings') },
-  { href: '/admin/emails', icon: Mail, label: t('adminNav.emailTemplates') },
-  { href: '/admin/email-logs', icon: ScrollText, label: t('adminNav.emailLogs') },
-  { href: '/admin/providers', icon: Database, label: t('adminNav.providers') },
-  { href: '/admin/models', icon: Box, label: t('adminNav.models') },
-  { href: '/admin/prices', icon: Tag, label: t('adminNav.prices') },
-  { href: '/admin/sources', icon: Activity, label: t('adminNav.sources') },
-  { href: '/admin/monitoring', icon: Radar, label: t('adminNav.monitoring') },
-  { href: '/admin/reviews', icon: ClipboardCheck, label: t('adminNav.reviews') },
-  { href: '/admin/review-logs', icon: ScrollText, label: t('adminNav.reviewLogs') }
+  { href: '/admin', icon: LayoutDashboard, labelKey: 'adminNav.overview' },
+  { href: '/admin/plans', icon: Layers, labelKey: 'adminNav.plans' },
+  { href: '/admin/orders', icon: CreditCard, labelKey: 'adminNav.orders' },
+  { href: '/admin/users', icon: Users, labelKey: 'adminNav.users' },
+  { href: '/admin/teams', icon: Building2, labelKey: 'adminNav.teams' },
+  { href: '/admin/settings', icon: Settings, labelKey: 'adminNav.settings' },
+  { href: '/admin/emails', icon: Mail, labelKey: 'adminNav.emailTemplates' },
+  { href: '/admin/email-logs', icon: ScrollText, labelKey: 'adminNav.emailLogs' },
+  { href: '/admin/providers', icon: Database, labelKey: 'adminNav.providers' },
+  { href: '/admin/models', icon: Box, labelKey: 'adminNav.models' },
+  { href: '/admin/prices', icon: Tag, labelKey: 'adminNav.prices' },
+  { href: '/admin/sources', icon: Activity, labelKey: 'adminNav.sources' },
+  { href: '/admin/monitoring', icon: Radar, labelKey: 'adminNav.monitoring' },
+  { href: '/admin/reviews', icon: ClipboardCheck, labelKey: 'adminNav.reviews' },
+  { href: '/admin/review-logs', icon: ScrollText, labelKey: 'adminNav.reviewLogs' }
 ];
 
 function isActive(currentPath: string, href: string) {
@@ -32,6 +32,11 @@ function isActive(currentPath: string, href: string) {
 
 export function AdminNav({ email }: { email: string }) {
   const pathname = usePathname();
+  const { t } = useI18n();
+  const items = navItems.map((item) => ({
+    ...item,
+    label: t(item.labelKey)
+  }));
 
   return (
     <>
@@ -42,7 +47,7 @@ export function AdminNav({ email }: { email: string }) {
           <span className="font-medium text-sm">{t('nav.adminHeader')}</span>
         </div>
         <div className="flex gap-2 overflow-x-auto pb-1">
-          {navItems.map((item) => (
+          {items.map((item) => (
             <Link
               key={item.href}
               href={item.href}
@@ -66,7 +71,7 @@ export function AdminNav({ email }: { email: string }) {
           <span className="font-medium text-sm">{t('nav.adminHeader')}</span>
         </div>
         <nav className="space-y-1">
-          {navItems.map((item) => (
+          {items.map((item) => (
             <Link
               key={item.href}
               href={item.href}

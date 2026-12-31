@@ -200,6 +200,10 @@
     "passwordRequiredToDelete": "请输入密码以删除账户。"
   },
   "pricing": {
+    "intervalDay": "天",
+    "intervalWeek": "周",
+    "intervalMonth": "月",
+    "intervalYear": "年",
     "title": "价格方案",
     "subtitle": "选择适合您需求的套餐。",
     "monthly": "/月",
@@ -475,7 +479,8 @@
     "status": "状态",
     "actions": "操作",
     "syncing": "同步中...",
-    "updating": "更新中..."
+    "updating": "更新中...",
+    "emailFooter": "此邮件由系统自动发送，请勿直接回复。"
   },
   "pagination": {
     "prev": "上一页",
@@ -803,6 +808,31 @@
     "close": "关闭",
     "historyTitle": "价格历史",
     "aboutTitle": "关于平台",
-    "estimateNote": "估算基于已发布费率与你输入的假设，使用十进制精确计算。"
+    "estimateNote": "估算基于已发布费率与你输入的假设，使用十进制精确计算。",
+    "noChangesTitle": "暂无价格变更",
+    "noChangesBody": "通过审核的价格版本会展示在这里。",
+    "verifiedVersion": "已核实价格版本",
+    "newRate": "新费率",
+    "officialSource": "官方来源",
+    "costPlanning": "成本规划",
+    "decimalEstimates": "基于已发布费率进行十进制精确估算",
+    "noProvidersFound": "未找到服务商",
+    "adjustFilters": "请调整筛选条件后重试。",
+    "modelCountOne": "个模型",
+    "modelCountMany": "个模型",
+    "tableModel": "模型",
+    "tableProvider": "服务商",
+    "tableInput": "输入",
+    "tableOutput": "输出",
+    "tableContext": "上下文",
+    "tableVerified": "已核实",
+    "tableSource": "来源",
+    "tableCompare": "对比",
+    "noMatchingModels": "没有匹配的模型",
+    "adjustSearch": "请尝试调整搜索或筛选条件。",
+    "officialSourceFor": "{name} 的官方来源",
+    "noPriceHistoryTitle": "暂无价格历史",
+    "noPriceHistoryBody": "已发布的价格版本将显示在这里。",
+    "billingUnit": "单位"
   }
 }

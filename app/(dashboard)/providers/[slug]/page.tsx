@@ -89,6 +89,19 @@ export default async function ProviderDetailPage({ params }: Ctx) {
           hideProvider
           compareAction
           compareLabel={t('workbench.addToCompare')}
+          labels={{
+            model: t('workbench.tableModel'),
+            provider: t('workbench.tableProvider'),
+            input: t('workbench.tableInput'),
+            output: t('workbench.tableOutput'),
+            context: t('workbench.tableContext'),
+            verified: t('workbench.tableVerified'),
+            source: t('workbench.tableSource'),
+            compare: t('workbench.tableCompare'),
+            noMatchingModels: t('workbench.noMatchingModels'),
+            adjustSearch: t('workbench.adjustSearch'),
+            officialSourceFor: t('workbench.officialSourceFor')
+          }}
           items={supplier.models.map((m) => ({
             slug: m.slug,
             name: m.modelName,

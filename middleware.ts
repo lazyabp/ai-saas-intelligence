@@ -5,10 +5,10 @@ import {
   DEFAULT_LOCALE,
   LOCALE_HEADER,
   PATHNAME_HEADER,
-  isLocale,
   localizedPath,
   type Locale
 } from '@/lib/i18n';
+import { getLocaleConfigs } from '@/lib/i18n-registry';
 
 const protectedRoutes = ['/dashboard', '/admin'];
 
@@ -16,10 +16,21 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const segments = pathname.split('/');
   const first = segments[1];
-  const locale: Locale =
-    isLocale(first) && first !== DEFAULT_LOCALE ? first : DEFAULT_LOCALE;
-  const internalPathname =
-    locale !== DEFAULT_LOCALE ? '/' + segments.slice(2).join('/') : pathname;
+
+  // 语言清单来自 locales 表（带缓存，不可用时回退内置 en/zh）
+  const configs = await getLocaleConfigs();
+  const enabled = configs.filter((item) => item.enabled);
+  const defaultLocale =
+    enabled.find((item) => item.isDefault)?.code ?? DEFAULT_LOCALE;
+  const isPrefixedLocale =
+    typeof first === 'string' &&
+    first !== defaultLocale &&
+    enabled.some((item) => item.code === first);
+
+  const locale: Locale = isPrefixedLocale ? first : defaultLocale;
+  const internalPathname = isPrefixedLocale
+    ? '/' + segments.slice(2).join('/')
+    : pathname;
   const normalizedInternalPath = internalPathname || '/';
 
   const requestHeaders = new Headers(request.headers);
@@ -33,19 +44,18 @@ export async function middleware(request: NextRequest) {
 
   if (isProtectedRoute && !sessionCookie) {
     return NextResponse.redirect(
-      new URL(localizedPath('/sign-in', locale), request.url)
+      new URL(localizedPath('/sign-in', locale, defaultLocale), request.url)
     );
   }
 
   // 非默认语言带前缀访问：内部重写到实际路由，并透传语言信息给服务端组件
   const rewriteUrl = request.nextUrl.clone();
   rewriteUrl.pathname = normalizedInternalPath;
-  let res =
-    locale !== DEFAULT_LOCALE
-      ? NextResponse.rewrite(rewriteUrl, {
-          request: { headers: requestHeaders }
-        })
-      : NextResponse.next({ request: { headers: requestHeaders } });
+  let res = isPrefixedLocale
+    ? NextResponse.rewrite(rewriteUrl, {
+        request: { headers: requestHeaders }
+      })
+    : NextResponse.next({ request: { headers: requestHeaders } });
 
   if (sessionCookie && request.method === 'GET') {
     try {
@@ -68,7 +78,7 @@ export async function middleware(request: NextRequest) {
       res.cookies.delete('session');
       if (isProtectedRoute) {
         return NextResponse.redirect(
-          new URL(localizedPath('/sign-in', locale), request.url)
+          new URL(localizedPath('/sign-in', locale, defaultLocale), request.url)
         );
       }
     }

@@ -4,7 +4,7 @@ import { useActionState, useEffect } from 'react';
 import { useFormStatus } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { AdminDialog } from '@/components/intelligence/admin-dialog';
-import { t } from '@/lib/i18n';
+import { t, useI18n } from '@/components/locale-provider';
 import {
   sendTestEmailAction,
   updateEmailTemplateAction
@@ -150,6 +150,7 @@ export function EmailTestForm({
   onSuccess: () => void;
 }) {
   const [state, formAction] = useActionState(sendTestEmailAction, {});
+  const { locale: currentLocale, locales } = useI18n();
 
   useEffect(() => {
     if (state.success) onSuccess();
@@ -172,11 +173,14 @@ export function EmailTestForm({
         <span className="mb-1 block font-medium text-gray-700">{t('adminEmails.locale')}</span>
         <select
           name="locale"
-          defaultValue="en"
+          defaultValue={currentLocale}
           className="w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-sm"
         >
-          <option value="en">English</option>
-          <option value="zh">中文</option>
+          {locales.map((item) => (
+            <option key={item.code} value={item.code}>
+              {item.nativeLabel || item.label}
+            </option>
+          ))}
         </select>
       </label>
       <p className="text-xs text-gray-500">{t('adminEmails.testingHint')}</p>

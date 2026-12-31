@@ -109,6 +109,19 @@ export function ModelInfiniteList({
         hideSource
         compareAction
         compareLabel={t('workbench.addToCompare')}
+        labels={{
+          model: t('workbench.tableModel'),
+          provider: t('workbench.tableProvider'),
+          input: t('workbench.tableInput'),
+          output: t('workbench.tableOutput'),
+          context: t('workbench.tableContext'),
+          verified: t('workbench.tableVerified'),
+          source: t('workbench.tableSource'),
+          compare: t('workbench.tableCompare'),
+          noMatchingModels: t('workbench.noMatchingModels'),
+          adjustSearch: t('workbench.adjustSearch'),
+          officialSourceFor: t('workbench.officialSourceFor')
+        }}
         emptyLabel={emptyLabel}
         items={items}
       />

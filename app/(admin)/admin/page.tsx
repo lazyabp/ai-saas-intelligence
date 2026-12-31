@@ -11,7 +11,7 @@ import {
 } from '@/lib/db/queries';
 import { listSubscriptionsForAdmin } from '@/lib/payments/stripe';
 import { Users, Building2, CreditCard, Layers, TrendingUp, UserPlus } from 'lucide-react';
-import { t } from '@/lib/i18n';
+import { getServerT } from '@/lib/i18n-server';
 
 const statusColors: Record<string, string> = {
   active: 'text-green-600 bg-green-50',
@@ -26,6 +26,7 @@ function formatMoney(cents: number) {
 }
 
 export default async function AdminOverviewPage() {
+  const t = await getServerT();
   const [stats, recentUsers, stripeSubs] = await Promise.all([
     getAdminStats(),
     listUsersForAdmin('', 1),

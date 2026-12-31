@@ -3,6 +3,8 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
 import { aiModels, aiSuppliers } from '@/lib/db/intelligence-schema';
 import { PUBLIC_VERIFICATION_STATUSES } from '@/lib/intelligence/validation';
+import { hreflangFor, localizedPath } from '@/lib/i18n';
+import { getEnabledLocales } from '@/lib/i18n-registry';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,6 +22,9 @@ const STATIC_PATHS = [
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = (process.env.BASE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
   const statuses = [...PUBLIC_VERIFICATION_STATUSES];
+  const locales = await getEnabledLocales();
+  const defaultLocale =
+    locales.find((item) => item.isDefault)?.code ?? locales[0]?.code ?? 'en';
 
   const [suppliers, models] = await Promise.all([
     db
@@ -45,23 +50,37 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   return paths.flatMap((path) => {
-    const enUrl = `${baseUrl}${path}`;
-    const zhUrl = `${baseUrl}/zh${path === '/' ? '' : path}`;
-    return [
-      {
-        url: enUrl,
+    const urls = locales.map((locale) => ({
+      code: locale.code,
+      url: `${baseUrl}${localizedPath(path, locale.code, defaultLocale)}`
+    }));
+    const defaultUrl =
+      urls.find((item) => item.code === defaultLocale)?.url ??
+      `${baseUrl}${path}`;
+    const languages: Record<string, string> = {};
+    for (const item of urls) {
+      languages[hreflangFor(item.code)] = item.url;
+    }
+    languages['x-default'] = defaultUrl;
+
+    return urls.map((item) => {
+      const isDefault = item.code === defaultLocale;
+      return {
+        url: item.url,
         lastModified: new Date(),
-        changeFrequency: path.startsWith('/providers/') || path.startsWith('/models/') ? 'weekly' : 'daily',
-        priority: path === '/' ? 1 : 0.7,
-        alternates: { languages: { en: enUrl, 'zh-CN': zhUrl } }
-      },
-      {
-        url: zhUrl,
-        lastModified: new Date(),
-        changeFrequency: path.startsWith('/providers/') || path.startsWith('/models/') ? 'weekly' : 'daily',
-        priority: path === '/' ? 0.9 : 0.6,
-        alternates: { languages: { en: enUrl, 'zh-CN': zhUrl } }
-      }
-    ];
+        changeFrequency:
+          path.startsWith('/providers/') || path.startsWith('/models/')
+            ? ('weekly' as const)
+            : ('daily' as const),
+        priority: isDefault
+          ? path === '/'
+            ? 1
+            : 0.7
+          : path === '/'
+            ? 0.9
+            : 0.6,
+        alternates: { languages }
+      };
+    });
   });
 }

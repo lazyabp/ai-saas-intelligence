@@ -281,12 +281,11 @@ async function notifySubscriptionEvent(
     .from(teams)
     .where(eq(teams.id, teamId))
     .limit(1);
-  const locale = await getServerLocale().catch(() => 'en' as const);
+  // 不在请求上下文中强行指定语言：由 notifyUser 按各收件人的 users.locale 偏好解析
   await notifyTeamOwners(
     teamId,
     code,
-    { teamName: team?.name ?? '', planName: planName ?? '' },
-    locale
+    { teamName: team?.name ?? '', planName: planName ?? '' }
   );
 }
 

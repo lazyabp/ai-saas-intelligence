@@ -138,13 +138,19 @@ export type ProviderCardItem = {
   verified?: boolean;
 };
 
-export function ProviderCards({ items, locale = 'en', verifiedLabel }: {
+export function ProviderCards({ items, locale = 'en', verifiedLabel, labels }: {
   items: ProviderCardItem[];
   locale?: Locale;
   verifiedLabel?: string;
+  labels?: {
+    noProvidersTitle?: string;
+    noProvidersBody?: string;
+    modelCountOne?: string;
+    modelCountMany?: string;
+  };
 }) {
   if (items.length === 0) {
-    return <div className="empty-state"><Layers3 size={22} /><strong>No providers found</strong><span>Adjust the filters and try again.</span></div>;
+    return <div className="empty-state"><Layers3 size={22} /><strong>{labels?.noProvidersTitle ?? 'No providers found'}</strong><span>{labels?.noProvidersBody ?? 'Adjust the filters and try again.'}</span></div>;
   }
   return (
     <div className="provider-grid">
@@ -165,7 +171,7 @@ export function ProviderCards({ items, locale = 'en', verifiedLabel }: {
             {p.modalities.map((m) => <span key={m}>{m}</span>)}
           </p>
           <div className="provider-card-bottom">
-            <span>{p.modelCount} {p.modelCount === 1 ? 'model' : 'models'}</span>
+            <span>{p.modelCount} {p.modelCount === 1 ? labels?.modelCountOne ?? 'model' : labels?.modelCountMany ?? 'models'}</span>
             <span className="verify"><span className="verify-dot" />{verifiedLabel ?? 'verified'}</span>
           </div>
         </Link>
@@ -190,7 +196,7 @@ export type ModelTableItem = {
   sourceUrl?: string | null;
 };
 
-export function ModelTable({ items, locale = 'en', compact = false, emptyLabel, compareAction = false, compareLabel, hideSource = false, hideProvider = false }: {
+export function ModelTable({ items, locale = 'en', compact = false, emptyLabel, compareAction = false, compareLabel, hideSource = false, hideProvider = false, labels }: {
   items: ModelTableItem[];
   locale?: Locale;
   compact?: boolean;
@@ -199,18 +205,44 @@ export function ModelTable({ items, locale = 'en', compact = false, emptyLabel, 
   compareLabel?: string;
   hideSource?: boolean;
   hideProvider?: boolean;
+  labels?: {
+    model?: string;
+    provider?: string;
+    input?: string;
+    output?: string;
+    context?: string;
+    verified?: string;
+    source?: string;
+    compare?: string;
+    noMatchingModels?: string;
+    adjustSearch?: string;
+    officialSourceFor?: string;
+  };
 }) {
+  const l = {
+    model: labels?.model ?? 'Model',
+    provider: labels?.provider ?? 'Provider',
+    input: labels?.input ?? 'Input',
+    output: labels?.output ?? 'Output',
+    context: labels?.context ?? 'Context',
+    verified: labels?.verified ?? 'Verified',
+    source: labels?.source ?? 'Source',
+    compare: labels?.compare ?? 'Compare',
+    noMatchingModels: labels?.noMatchingModels ?? 'No matching models',
+    adjustSearch: labels?.adjustSearch ?? 'Try adjusting the search or filters.',
+    officialSourceFor: labels?.officialSourceFor ?? 'Official source for {name}'
+  };
   return (
     <div className="table-wrap">
       <table className="data-table">
         <thead>
           <tr>
-            <th>Model</th>
-            {!hideProvider && <th>Provider</th>}
-            <th>Input</th>
-            <th>Output</th>
-            {!compact && <><th>Context</th><th>Verified</th>{!hideSource && <th>Source</th>}</>}
-            {compareAction && <th>{compareLabel ?? 'Compare'}</th>}
+            <th>{l.model}</th>
+            {!hideProvider && <th>{l.provider}</th>}
+            <th>{l.input}</th>
+            <th>{l.output}</th>
+            {!compact && <><th>{l.context}</th><th>{l.verified}</th>{!hideSource && <th>{l.source}</th>}</>}
+            {compareAction && <th>{compareLabel ?? l.compare}</th>}
           </tr>
         </thead>
         <tbody>
@@ -242,7 +274,7 @@ export function ModelTable({ items, locale = 'en', compact = false, emptyLabel, 
                   {!hideSource && (
                     <td>
                       {m.sourceUrl ? (
-                        <a className="source-link" href={m.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={`Official source for ${m.name}`}>
+                        <a className="source-link" href={m.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={l.officialSourceFor.replace('{name}', m.name)}>
                           <ExternalLink size={14} />
                         </a>
                       ) : '—'}
@@ -265,7 +297,7 @@ export function ModelTable({ items, locale = 'en', compact = false, emptyLabel, 
         </tbody>
       </table>
       {items.length === 0 && (
-        <div className="empty-state"><SearchIcon /><strong>{emptyLabel ?? 'No matching models'}</strong><span>Try adjusting the search or filters.</span></div>
+        <div className="empty-state"><SearchIcon /><strong>{emptyLabel ?? l.noMatchingModels}</strong><span>{l.adjustSearch}</span></div>
       )}
     </div>
   );
@@ -275,16 +307,17 @@ function SearchIcon() {
   return <Activity size={22} />;
 }
 
-export function Price({ amount, currency, unitQuantity, billingUnit }: {
+export function Price({ amount, currency, unitQuantity, billingUnit, unitLabel = 'unit' }: {
   amount: string;
   currency: string;
   unitQuantity?: string;
   billingUnit?: string;
+  unitLabel?: string;
 }) {
   return (
     <span className="price">
       {currency} {amount}
-      <small> / {unitQuantity ?? '1'} {billingUnit ?? 'unit'}</small>
+      <small> / {unitQuantity ?? '1'} {billingUnit ?? unitLabel}</small>
     </span>
   );
 }
@@ -295,7 +328,8 @@ export function PriceChart({
   outputLabel,
   note,
   inputColor = 'var(--blue)',
-  outputColor = 'var(--teal)'
+  outputColor = 'var(--teal)',
+  emptyLabels
 }: {
   points: { date: string; input: number; output: number }[];
   inputLabel: string;
@@ -303,9 +337,10 @@ export function PriceChart({
   note?: string;
   inputColor?: string;
   outputColor?: string;
+  emptyLabels?: { title?: string; body?: string };
 }) {
   if (points.length === 0) {
-    return <div className="empty-state"><Activity size={22} /><strong>No price history yet</strong><span>Published price versions will appear here.</span></div>;
+    return <div className="empty-state"><Activity size={22} /><strong>{emptyLabels?.title ?? 'No price history yet'}</strong><span>{emptyLabels?.body ?? 'Published price versions will appear here.'}</span></div>;
   }
   const width = 560;
   const height = 210;
@@ -355,13 +390,26 @@ export type ChangeRowItem = {
   note?: string;
 };
 
-export function ChangeList({ items, compact = false, locale = 'en' }: {
+export function ChangeList({
+  items,
+  compact = false,
+  locale = 'en',
+  labels
+}: {
   items: ChangeRowItem[];
   compact?: boolean;
   locale?: Locale;
+  labels: {
+    noChangesTitle: string;
+    noChangesBody: string;
+    verifiedVersion: string;
+    newRate: string;
+    modelDetail: string;
+    officialSource: string;
+  };
 }) {
   if (items.length === 0) {
-    return <div className="empty-state"><Activity size={22} /><strong>No published changes</strong><span>Approved price versions will appear here.</span></div>;
+    return <div className="empty-state"><Activity size={22} /><strong>{labels.noChangesTitle}</strong><span>{labels.noChangesBody}</span></div>;
   }
   return (
     <div className="change-list">
@@ -377,18 +425,18 @@ export function ChangeList({ items, compact = false, locale = 'en' }: {
               ) : <b>{c.modelName}</b>}
               <span className="change-provider">{c.providerName}</span>
             </div>
-            <p>{c.date} <span className="subtle">· {c.note ?? 'verified price version'}</span></p>
+            <p>{c.date} <span className="subtle">· {c.note ?? labels.verifiedVersion}</span></p>
           </div>
           <div className="change-pricing">
             <span>{c.previous ?? '—'} <ArrowRight size={11} /> {c.current ?? '—'}</span>
-            <small>{c.delta ? `Δ ${c.delta}` : 'new rate'}</small>
+            <small>{c.delta ? `Δ ${c.delta}` : labels.newRate}</small>
           </div>
           {c.modelSlug ? (
-            <Link className="source-link" href={localizedPath(`/models/${c.modelSlug}`, locale)} title="Model detail" aria-label={`Model detail: ${c.modelName}`}>
+            <Link className="source-link" href={localizedPath(`/models/${c.modelSlug}`, locale)} title={labels.modelDetail} aria-label={`${labels.modelDetail}: ${c.modelName}`}>
               <ArrowRight size={14} />
             </Link>
           ) : c.sourceUrl ? (
-            <a className="source-link" href={c.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={`Official source for ${c.modelName}`}>
+            <a className="source-link" href={c.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={`${labels.officialSource}: ${c.modelName}`}>
               <ExternalLink size={14} />
             </a>
           ) : <span className="source-link" />}
@@ -415,21 +463,23 @@ export function TrustStrip({ title, body, href, linkLabel, locale = 'en', icon: 
   );
 }
 
-export function CalculatorTeaser({ title, body, href, label, locale = 'en' }: {
+export function CalculatorTeaser({ title, body, href, label, kicker, foot, locale = 'en' }: {
   title: string;
   body: string;
   href: string;
   label: string;
+  kicker: string;
+  foot: string;
   locale?: Locale;
 }) {
   return (
     <div className="panel calculator-teaser">
       <div className="teaser-icon"><Calculator size={18} /></div>
-      <span className="section-kicker">Cost planning</span>
+      <span className="section-kicker">{kicker}</span>
       <h3>{title}</h3>
       <p>{body}</p>
       <Link className="btn-primary" href={localizedPath(href, locale)}>{label} <ArrowRight size={14} /></Link>
-      <div className="teaser-foot"><ShieldCheck size={14} />Decimal estimates from published rates</div>
+      <div className="teaser-foot"><ShieldCheck size={14} />{foot}</div>
     </div>
   );
 }
@@ -486,7 +536,7 @@ export function WorkbenchPriceTable({ rows, locale = 'en', labels, hideSource = 
                   <Link href={localizedPath(`/models/${p.modelSlug}`, locale)} className="model-name">
                     <span><strong>{p.modelName ?? p.modelSlug}</strong><small className="model-id">{p.supplierName ?? ''}</small></span>
                   </Link>
-                ) : <strong>{p.modelName ?? `Model #${p.modelId}`}</strong>}
+                ) : <strong>{p.modelName ?? `${labels.model} #${p.modelId}`}</strong>}
               </td>
               <td className="mono">{p.rateType}</td>
               <td className="mono">
@@ -529,7 +579,8 @@ export function WorkbenchPagination({
   page,
   totalPages,
   prevLabel,
-  nextLabel
+  nextLabel,
+  pageLabel = 'Page'
 }: {
   basePath: string;
   query: Record<string, string>;
@@ -537,6 +588,7 @@ export function WorkbenchPagination({
   totalPages: number;
   prevLabel: string;
   nextLabel: string;
+  pageLabel?: string;
 }) {
   if (totalPages <= 1) return null;
   const href = (p: number) => {
@@ -546,7 +598,7 @@ export function WorkbenchPagination({
   };
   return (
     <div className="table-footer">
-      <span>Page {page} / {totalPages}</span>
+      <span>{pageLabel} {page} / {totalPages}</span>
       <div className="pagination">
         {page > 1 ? <Link href={href(page - 1)}>{prevLabel}</Link> : <button disabled>{prevLabel}</button>}
         <span>{page}</span>

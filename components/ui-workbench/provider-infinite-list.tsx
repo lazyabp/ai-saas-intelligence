@@ -99,6 +99,12 @@ export function ProviderInfiniteList({
       <ProviderCards
         locale={locale}
         verifiedLabel={t('intelligence.verified')}
+        labels={{
+          noProvidersTitle: t('workbench.noProvidersFound'),
+          noProvidersBody: t('workbench.adjustFilters'),
+          modelCountOne: t('workbench.modelCountOne'),
+          modelCountMany: t('workbench.modelCountMany')
+        }}
         items={items}
       />
       <div ref={sentinelRef} className="infinite-sentinel" aria-live="polite">

@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { requireAdmin } from '@/lib/auth/middleware';
-import { t } from '@/lib/i18n';
+import { getServerT } from '@/lib/i18n-server';
 import {
   getCollectionOverview,
   listCollectionRuns,
@@ -21,6 +21,7 @@ function fmtDate(value: Date | string | null): string {
 }
 
 export default async function AdminMonitoringPage() {
+  const t = await getServerT();
   await requireAdmin();
   const [overview, runs, snapshots] = await Promise.all([
     getCollectionOverview(),

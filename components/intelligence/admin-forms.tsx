@@ -5,7 +5,7 @@ import { Upload, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { t } from '@/lib/i18n';
+import { t } from '@/components/locale-provider';
 import { VERIFICATION_STATUSES, MODEL_STATUSES, SOURCE_TYPES } from '@/lib/intelligence/validation';
 import {
   deleteModelAction,

@@ -1,15 +1,19 @@
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { getAppSettings } from '@/lib/settings';
+import { getAppSettings, getSettingsTranslations } from '@/lib/settings';
 import { getAdminStats } from '@/lib/db/queries';
 import { hasStripeKey } from '@/lib/payments/stripe';
 import { SettingsForm } from './settings-form';
 import { Mail, CreditCard, Database, Server } from 'lucide-react';
-import { t } from '@/lib/i18n';
+import { getServerT } from '@/lib/i18n-server';
 
 export default async function AdminSettingsPage() {
-  const current = await getAppSettings();
+  const t = await getServerT();
+  const [current, zh] = await Promise.all([
+    getAppSettings(),
+    getSettingsTranslations('zh')
+  ]);
   const stats = await getAdminStats();
   const stripeOk = hasStripeKey();
 
@@ -42,16 +46,16 @@ export default async function AdminSettingsPage() {
         <CardContent>
           <SettingsForm
             siteName={current.siteName}
-            siteNameZh={current.siteNameZh}
+            siteNameZh={zh.siteName}
             announcement={current.announcement}
-            announcementZh={current.announcementZh}
+            announcementZh={zh.announcement}
             signupEnabled={current.signupEnabled}
             homeTitle={current.homeTitle}
-            homeTitleZh={current.homeTitleZh}
+            homeTitleZh={zh.homeTitle}
             homeKeywords={current.homeKeywords}
-            homeKeywordsZh={current.homeKeywordsZh}
+            homeKeywordsZh={zh.homeKeywords}
             homeDescription={current.homeDescription}
-            homeDescriptionZh={current.homeDescriptionZh}
+            homeDescriptionZh={zh.homeDescription}
           />
         </CardContent>
       </Card>

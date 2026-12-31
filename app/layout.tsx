@@ -2,12 +2,11 @@ import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import { getPublicUser, getTeamForUser } from '@/lib/db/queries';
-import { getAppSettings } from '@/lib/settings';
+import { getLocalizedSettings } from '@/lib/settings';
 import { SWRConfig } from 'swr';
 import { LocaleProvider } from '@/components/locale-provider';
 import { ThemeProvider } from '@/components/theme-provider';
-import { getServerLocale, getServerPathname } from '@/lib/i18n-server';
-import { localizeSettings } from '@/lib/i18n';
+import { getServerLocale, getServerLocaleContext, getServerPathname } from '@/lib/i18n-server';
 
 const themeInitScript = `(function(){try{var p=location.pathname;var admin=p==='/admin'||p.indexOf('/admin/')===0;var t=localStorage.getItem('theme');var d=!admin&&(t==='dark'||(t!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches));document.documentElement.classList.toggle('dark',d);document.documentElement.style.colorScheme=d?'dark':'light';}catch(e){}})();`;
 
@@ -24,7 +23,7 @@ const manrope = localFont({
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getServerLocale();
-  const s = localizeSettings(await getAppSettings(), locale);
+  const s = await getLocalizedSettings(locale);
   const baseUrl = process.env.BASE_URL ?? 'http://localhost:3000';
   // The title template applies to every child page's `title`, so siteName
   // appears across the entire site. Only the homepage uses homeTitle directly.
@@ -57,14 +56,16 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const settings = await getAppSettings();
-  const locale = await getServerLocale();
-  const { announcement } = localizeSettings(settings, locale);
+  const { locale, locales, defaultLocale, direction, messages } =
+    await getServerLocaleContext();
+  const localizedSettings = await getLocalizedSettings(locale);
+  const announcement = localizedSettings.announcement;
   const initialPathname = await getServerPathname();
 
   return (
     <html
       lang={locale}
+      dir={direction}
       suppressHydrationWarning
       className={`${manrope.className} ${manrope.variable}`}
     >
@@ -82,13 +83,16 @@ export default async function RootLayout({
             fallback: {
               '/api/user': getPublicUser(),
               '/api/team': getTeamForUser(),
-              '/api/site-settings': settings
+              [`/api/site-settings?locale=${locale}`]: localizedSettings
             }
           }}
         >
           <LocaleProvider
             initialLocale={locale}
             initialPathname={initialPathname}
+            locales={locales}
+            defaultLocale={defaultLocale}
+            messages={messages}
           >
             <ThemeProvider>{children}</ThemeProvider>
           </LocaleProvider>
