@@ -325,6 +325,7 @@
   },
   "adminPlans": {
     "title": "Plans",
+    "zhFallbackHint": "Leave blank to fall back to English.",
     "subtitle": "Manage pricing plans. Changes sync to Stripe automatically.",
     "name": "Name",
     "description": "Description",
@@ -405,6 +406,8 @@
   },
   "adminSettings": {
     "title": "Settings",
+    "chinese": "Chinese",
+    "zhFallbackHint": "Leave blank to fall back to English.",
     "subtitle": "Configure site and homepage.",
     "general": "General",
     "homepageSeo": "Homepage SEO",
@@ -414,7 +417,7 @@
     "homeTitle": "Home page title",
     "homeKeywords": "Meta keywords",
     "homeDescription": "Meta description",
-    "homeTitleHint": "Shown in browser tabs. Recommended: under 60 characters.",
+    "homeTitleHint": "Shown in the homepage browser tab; other pages append the site name. Recommended: under 60 characters.",
     "homeKeywordsHint": "Comma-separated. Mostly ignored by modern engines.",
     "homeDescriptionHint": "Snippet shown under your page title in search results. Aim for 150-160 characters.",
     "announcementPlaceholder": "Leave blank to hide the banner",

@@ -20,6 +20,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { Loader2, PlusCircle } from 'lucide-react';
 import { useI18n } from '@/components/locale-provider';
+import { localizePlan, type LocalizablePlan } from '@/lib/i18n';
 
 type ActionState = {
   error?: string;
@@ -40,8 +41,15 @@ function SubscriptionSkeleton() {
 }
 
 function ManageSubscription() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { data: teamData } = useSWR<TeamDataWithMembers>('/api/team', fetcher);
+  const { data: plansData } = useSWR<{ plans: LocalizablePlan[] }>('/api/plans', fetcher);
+  const matchedPlan = plansData?.plans?.find(
+    (p) => p.id === teamData?.planId || p.name === teamData?.planName
+  );
+  const planName = matchedPlan
+    ? localizePlan(matchedPlan, locale).name
+    : teamData?.planName;
 
   return (
     <Card className="mb-8">
@@ -53,7 +61,7 @@ function ManageSubscription() {
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center">
             <div className="mb-4 sm:mb-0">
               <p className="font-medium">
-                {t('dashboard.currentPlan')} {teamData?.planName || t('dashboard.free')}
+                {t('dashboard.currentPlan')} {planName || t('dashboard.free')}
               </p>
               <p className="text-sm text-muted-foreground">
                 {teamData?.subscriptionStatus === 'active'

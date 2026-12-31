@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getServerLocale, getServerT } from '@/lib/i18n-server';
-import { localizedPath } from '@/lib/i18n';
+import { localizeSettings, localizedPath } from '@/lib/i18n';
+import { getAppSettings } from '@/lib/settings';
 import { listModels, listSuppliers } from '@/lib/intelligence/queries';
 import { modelQuerySchema, supplierQuerySchema } from '@/lib/intelligence/validation';
 import { getPublicPriceRows } from '@/lib/pricing/queries';
@@ -23,14 +24,13 @@ import { Activity, ArrowRight, Calculator, Check, Layers3, ShieldCheck, Table2 }
 import Link from 'next/link';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getServerT();
+  const s = localizeSettings(await getAppSettings(), await getServerLocale());
   const baseUrl = process.env.BASE_URL ?? 'http://localhost:3000';
   return {
-    title: {
-      default: t('publicHome.title'),
-      template: `%s | ${t('app.name')}`
-    },
-    description: t('publicHome.subtitle'),
+    title: { absolute: s.homeTitle },
+    description: s.homeDescription,
+    keywords: s.homeKeywords,
+    applicationName: s.siteName,
     metadataBase: new URL(baseUrl),
     alternates: { canonical: '/' }
   };

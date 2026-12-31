@@ -38,6 +38,10 @@ export default async function AdminPlansPage() {
             const features = Array.isArray(plan.features)
               ? (plan.features as string[])
               : [];
+            const featuresZh = Array.isArray(plan.featuresZh)
+              ? (plan.featuresZh as string[])
+              : [];
+            const shownFeatures = featuresZh.length > 0 ? featuresZh : features;
 
             return (
               <Card key={plan.id} className={plan.active ? '' : 'opacity-60'}>
@@ -45,11 +49,14 @@ export default async function AdminPlansPage() {
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <CardTitle className="text-base">
-                        {plan.name}{' '}
+                        {plan.nameZh || plan.name}{' '}
                         <span className="text-sm font-normal text-gray-500">
                           #{plan.sortOrder}
                         </span>
                       </CardTitle>
+                      {plan.nameZh && (
+                        <p className="text-xs text-gray-400">EN: {plan.name}</p>
+                      )}
                       <p className="text-sm text-gray-600 mt-1">
                         ${(plan.amountCents / 100).toFixed(2)} / {plan.interval} ·{' '}
                         {plan.currency.toUpperCase()} · {plan.trialDays}d trial
@@ -61,14 +68,14 @@ export default async function AdminPlansPage() {
                   </div>
                 </CardHeader>
                 <CardContent>
-                  {plan.description && (
+                  {(plan.descriptionZh || plan.description) && (
                     <p className="text-sm text-gray-700 mb-2">
-                      {plan.description}
+                      {plan.descriptionZh || plan.description}
                     </p>
                   )}
-                  {features.length > 0 && (
+                  {shownFeatures.length > 0 && (
                     <ul className="text-sm text-gray-600 list-disc pl-5 mb-3">
-                      {features.map((feature) => (
+                      {shownFeatures.map((feature) => (
                         <li key={feature}>{feature}</li>
                       ))}
                     </ul>
@@ -87,12 +94,15 @@ export default async function AdminPlansPage() {
                         plan={{
                           id: plan.id,
                           name: plan.name,
+                          nameZh: plan.nameZh,
                           description: plan.description,
+                          descriptionZh: plan.descriptionZh,
                           amountCents: plan.amountCents,
                           currency: plan.currency,
                           interval: plan.interval,
                           trialDays: plan.trialDays,
                           features,
+                          featuresZh,
                           sortOrder: plan.sortOrder
                         }}
                       />

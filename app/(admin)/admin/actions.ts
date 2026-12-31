@@ -19,7 +19,9 @@ function revalidateAdmin() {
 const planSchema = z.object({
   id: z.coerce.number().int().positive().optional(),
   name: z.string().min(1, 'Plan name is required').max(50),
+  nameZh: z.string().max(50).default(''),
   description: z.string().max(500).optional(),
+  descriptionZh: z.string().max(500).default(''),
   amountCents: z.coerce
     .number({ invalid_type_error: 'Price is required' })
     .int('Price must be a whole number of cents')
@@ -28,16 +30,20 @@ const planSchema = z.object({
   interval: z.enum(['day', 'week', 'month', 'year']).default('month'),
   trialDays: z.coerce.number().int().min(0).max(365).default(7),
   features: z.string().default(''),
+  featuresZh: z.string().default(''),
   sortOrder: z.coerce.number().int().default(0)
 });
 
 export const savePlan = validatedActionWithAdmin(
   planSchema,
   async (data) => {
-    const features = data.features
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean);
+    const splitLines = (value: string) =>
+      value
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean);
+    const features = splitLines(data.features);
+    const featuresZh = splitLines(data.featuresZh);
 
     if (data.id) {
       // ─── UPDATE 模式 ───
@@ -74,12 +80,15 @@ export const savePlan = validatedActionWithAdmin(
         .update(plans)
         .set({
           name: data.name,
+          nameZh: data.nameZh.trim() || null,
           description: data.description ?? null,
+          descriptionZh: data.descriptionZh.trim() || null,
           amountCents: data.amountCents,
           currency: data.currency.toLowerCase(),
           interval: data.interval,
           trialDays: data.trialDays,
           features,
+          featuresZh,
           sortOrder: data.sortOrder,
           stripePriceId: priceId,
           stripeProductId: productId,
@@ -112,7 +121,9 @@ export const savePlan = validatedActionWithAdmin(
       .insert(plans)
       .values({
         name: data.name,
+        nameZh: data.nameZh.trim() || null,
         description: data.description ?? null,
+        descriptionZh: data.descriptionZh.trim() || null,
         stripeProductId: productId,
         stripePriceId: priceId,
         amountCents: data.amountCents,
@@ -120,6 +131,7 @@ export const savePlan = validatedActionWithAdmin(
         interval: data.interval,
         trialDays: data.trialDays,
         features,
+        featuresZh,
         sortOrder: data.sortOrder
       })
       .returning();
@@ -220,11 +232,16 @@ export const deleteUser = validatedActionWithAdmin(
 
 const settingsSchema = z.object({
   siteName: z.string().min(1, 'Site name is required').max(60),
+  siteNameZh: z.string().max(60).default(''),
   announcement: z.string().max(280).default(''),
+  announcementZh: z.string().max(280).default(''),
   signupEnabled: z.enum(['true', 'false']).default('true'),
   homeTitle: z.string().min(1).max(120),
+  homeTitleZh: z.string().max(120).default(''),
   homeKeywords: z.string().max(280).default(''),
-  homeDescription: z.string().max(280).default('')
+  homeKeywordsZh: z.string().max(280).default(''),
+  homeDescription: z.string().max(280).default(''),
+  homeDescriptionZh: z.string().max(280).default('')
 });
 
 export const saveSettings = validatedActionWithAdmin(
@@ -232,11 +249,16 @@ export const saveSettings = validatedActionWithAdmin(
   async (data) => {
     const values: Record<string, unknown> = {
       siteName: data.siteName.trim(),
+      siteNameZh: data.siteNameZh.trim(),
       announcement: data.announcement.trim(),
+      announcementZh: data.announcementZh.trim(),
       signupEnabled: data.signupEnabled === 'true',
       homeTitle: data.homeTitle.trim(),
+      homeTitleZh: data.homeTitleZh.trim(),
       homeKeywords: data.homeKeywords.trim(),
-      homeDescription: data.homeDescription.trim()
+      homeKeywordsZh: data.homeKeywordsZh.trim(),
+      homeDescription: data.homeDescription.trim(),
+      homeDescriptionZh: data.homeDescriptionZh.trim()
     };
 
     for (const [key, value] of Object.entries(values)) {

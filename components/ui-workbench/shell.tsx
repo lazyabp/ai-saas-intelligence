@@ -27,6 +27,8 @@ import { LocaleSwitcher } from '@/components/locale-switcher';
 import { useTheme } from '@/components/theme-provider';
 import { signOut } from '@/app/(login)/actions';
 import type { PublicUser } from '@/lib/db/schema';
+import type { AppSettings } from '@/lib/settings';
+import { localizeSettings } from '@/lib/i18n';
 import { CompareOverlay, CompareProvider } from './compare';
 
 const fetcher = (url: string) => fetch(url).then((res) => res.json());
@@ -52,7 +54,7 @@ function normalizePath(pathname: string): string {
 }
 
 export function PublicShell({ children }: { children: React.ReactNode }) {
-  const { t, localizedHref } = useI18n();
+  const { t, localizedHref, locale } = useI18n();
   const pathname = usePathname() ?? '/';
   const active = normalizePath(pathname);
   const router = useRouter();
@@ -60,6 +62,10 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [query, setQuery] = useState('');
   const { data: user } = useSWR<PublicUser>('/api/user', fetcher);
+  const { data: siteSettings } = useSWR<AppSettings>('/api/site-settings', fetcher);
+  const siteName = siteSettings
+    ? localizeSettings(siteSettings, locale).siteName
+    : 'API Intelligence';
 
   const dark = resolvedTheme === 'dark';
 
@@ -83,7 +89,7 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
         <header className="topbar">
           <Link href={localizedHref('/')} className="brand">
             <span className="brand-mark"><Activity size={18} /></span>
-            <span>API <b>Intelligence</b></span>
+            <span className="brand-name">{siteName}</span>
           </Link>
           <nav className="top-nav" aria-label="Primary navigation">
             {NAV.map((item) => (
@@ -192,7 +198,7 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
               <div className="side-user">
                 <div className="avatar">AI</div>
                 <div>
-                  <strong>{user ? (user.name || user.email.split('@')[0]) : 'API Intelligence'}</strong>
+                  <strong>{user ? (user.name || user.email.split('@')[0]) : siteName}</strong>
                   <small>{user ? t('workbench.dashboard') : t('workbench.dataNote')}</small>
                 </div>
               </div>
@@ -202,7 +208,7 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <footer className="app-footer">
-          <span>API INTELLIGENCE <span className="footer-dot">·</span> {t('workbench.footer')}</span>
+          <span>{siteName} <span className="footer-dot">·</span> {t('workbench.footer')}</span>
           <div>
             <Link href={localizedHref('/methodology')}>{t('workbench.methodology')}</Link>
             <Link href={localizedHref('/about')}>{t('workbench.about')}</Link>

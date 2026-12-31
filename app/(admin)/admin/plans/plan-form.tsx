@@ -12,12 +12,15 @@ type ActionState = { error?: string; success?: string };
 export type PlanFormValues = {
   id: number;
   name: string;
+  nameZh: string | null;
   description: string | null;
+  descriptionZh: string | null;
   amountCents: number;
   currency: string;
   interval: string;
   trialDays: number;
   features: string[];
+  featuresZh: string[];
   sortOrder: number;
 };
 
@@ -32,6 +35,7 @@ export function PlanForm({
     savePlan,
     {}
   );
+  const key = plan?.id ?? 'new';
 
   return (
     <form action={action} className="space-y-4">
@@ -39,9 +43,9 @@ export function PlanForm({
 
       <div className="grid sm:grid-cols-2 gap-4">
         <div>
-          <Label htmlFor={`name-${plan?.id ?? 'new'}`}>{t('adminPlans.planName')}</Label>
+          <Label htmlFor={`name-${key}`}>{t('adminPlans.planName')} (EN)</Label>
           <Input
-            id={`name-${plan?.id ?? 'new'}`}
+            id={`name-${key}`}
             name="name"
             defaultValue={plan?.name}
             placeholder="Pro"
@@ -49,18 +53,42 @@ export function PlanForm({
           />
         </div>
         <div>
-          <Label htmlFor={`description-${plan?.id ?? 'new'}`}>{t('adminPlans.planDescription')}</Label>
+          <Label htmlFor={`nameZh-${key}`}>
+            {t('adminPlans.planName')} ({t('adminSettings.chinese')})
+          </Label>
           <Input
-            id={`description-${plan?.id ?? 'new'}`}
+            id={`nameZh-${key}`}
+            name="nameZh"
+            defaultValue={plan?.nameZh ?? ''}
+            placeholder={t('adminPlans.zhFallbackHint')}
+          />
+        </div>
+        <div>
+          <Label htmlFor={`description-${key}`}>
+            {t('adminPlans.planDescription')} (EN)
+          </Label>
+          <Input
+            id={`description-${key}`}
             name="description"
             defaultValue={plan?.description ?? ''}
             placeholder="For growing teams"
           />
         </div>
         <div>
-          <Label htmlFor={`amount-${plan?.id ?? 'new'}`}>{t('adminPlans.planAmountCents')}</Label>
+          <Label htmlFor={`descriptionZh-${key}`}>
+            {t('adminPlans.planDescription')} ({t('adminSettings.chinese')})
+          </Label>
           <Input
-            id={`amount-${plan?.id ?? 'new'}`}
+            id={`descriptionZh-${key}`}
+            name="descriptionZh"
+            defaultValue={plan?.descriptionZh ?? ''}
+            placeholder={t('adminPlans.zhFallbackHint')}
+          />
+        </div>
+        <div>
+          <Label htmlFor={`amount-${key}`}>{t('adminPlans.planAmountCents')}</Label>
+          <Input
+            id={`amount-${key}`}
             name="amountCents"
             type="number"
             min="0"
@@ -70,9 +98,9 @@ export function PlanForm({
           />
         </div>
         <div>
-          <Label htmlFor={`currency-${plan?.id ?? 'new'}`}>{t('adminPlans.currency')}</Label>
+          <Label htmlFor={`currency-${key}`}>{t('adminPlans.currency')}</Label>
           <Input
-            id={`currency-${plan?.id ?? 'new'}`}
+            id={`currency-${key}`}
             name="currency"
             defaultValue={plan?.currency ?? 'usd'}
             maxLength={3}
@@ -80,9 +108,9 @@ export function PlanForm({
           />
         </div>
         <div>
-          <Label htmlFor={`interval-${plan?.id ?? 'new'}`}>{t('adminPlans.planInterval')}</Label>
+          <Label htmlFor={`interval-${key}`}>{t('adminPlans.planInterval')}</Label>
           <select
-            id={`interval-${plan?.id ?? 'new'}`}
+            id={`interval-${key}`}
             name="interval"
             defaultValue={plan?.interval ?? 'month'}
             className="flex h-10 w-full rounded-md border border-input bg-transparent px-3 text-sm"
@@ -95,9 +123,9 @@ export function PlanForm({
           </select>
         </div>
         <div>
-          <Label htmlFor={`trial-${plan?.id ?? 'new'}`}>{t('adminPlans.planTrialDays')}</Label>
+          <Label htmlFor={`trial-${key}`}>{t('adminPlans.planTrialDays')}</Label>
           <Input
-            id={`trial-${plan?.id ?? 'new'}`}
+            id={`trial-${key}`}
             name="trialDays"
             type="number"
             min="0"
@@ -106,9 +134,9 @@ export function PlanForm({
           />
         </div>
         <div>
-          <Label htmlFor={`sort-${plan?.id ?? 'new'}`}>{t('adminPlans.planSortOrder')}</Label>
+          <Label htmlFor={`sort-${key}`}>{t('adminPlans.planSortOrder')}</Label>
           <Input
-            id={`sort-${plan?.id ?? 'new'}`}
+            id={`sort-${key}`}
             name="sortOrder"
             type="number"
             defaultValue={plan?.sortOrder ?? 0}
@@ -116,18 +144,33 @@ export function PlanForm({
         </div>
       </div>
 
-      <div>
-        <Label htmlFor={`features-${plan?.id ?? 'new'}`}>
-          {t('adminPlans.planFeatures')}
-        </Label>
-        <textarea
-          id={`features-${plan?.id ?? 'new'}`}
-          name="features"
-          rows={4}
-          defaultValue={(plan?.features ?? []).join('\n')}
-          className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm"
-          placeholder={'Unlimited usage\nEmail support'}
-        />
+      <div className="grid sm:grid-cols-2 gap-4">
+        <div>
+          <Label htmlFor={`features-${key}`}>
+            {t('adminPlans.planFeatures')} (EN)
+          </Label>
+          <textarea
+            id={`features-${key}`}
+            name="features"
+            rows={4}
+            defaultValue={(plan?.features ?? []).join('\n')}
+            className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm"
+            placeholder={'Unlimited usage\nEmail support'}
+          />
+        </div>
+        <div>
+          <Label htmlFor={`featuresZh-${key}`}>
+            {t('adminPlans.planFeatures')} ({t('adminSettings.chinese')})
+          </Label>
+          <textarea
+            id={`featuresZh-${key}`}
+            name="featuresZh"
+            rows={4}
+            defaultValue={(plan?.featuresZh ?? []).join('\n')}
+            className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm"
+            placeholder={t('adminPlans.zhFallbackHint')}
+          />
+        </div>
       </div>
 
       {plan && (

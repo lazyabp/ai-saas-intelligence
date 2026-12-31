@@ -8,6 +8,7 @@ import { PublicShell } from '@/components/ui-workbench/shell';
 import { Button } from '@/components/ui/button';
 import { CircleIcon, Home, LogOut, LayoutDashboard } from 'lucide-react';
 import type { AppSettings } from '@/lib/settings';
+import { localizeSettings } from '@/lib/i18n';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -97,12 +98,14 @@ function UserMenu() {
 }
 
 function Header() {
-  const { localizedHref, t } = useI18n();
+  const { localizedHref, t, locale } = useI18n();
   const { data: settings } = useSWR<AppSettings>(
     '/api/site-settings',
     fetcher
   );
-  const siteName = settings?.siteName ?? 'Acme';
+  const siteName = settings
+    ? localizeSettings(settings, locale).siteName
+    : 'API Intelligence';
   return (
     <header className="border-b border-gray-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">

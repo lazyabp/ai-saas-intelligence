@@ -6,7 +6,7 @@ import { getActivePlans } from '@/lib/db/queries';
 import { getTeamForUser } from '@/lib/db/queries';
 import { SubmitButton } from './submit-button';
 import { getServerLocale, getServerT } from '@/lib/i18n-server';
-import { localizePlanText, localizedPath } from '@/lib/i18n';
+import { localizePlan, localizedPath } from '@/lib/i18n';
 import { CountPill, PageTitle } from '@/components/ui-workbench/primitives';
 
 // Current plan is user-specific; always render per request.
@@ -54,7 +54,7 @@ export default async function PricingPage() {
       {currentPlan && (
         <div className="plan-current-banner">
           <ShieldCheck size={16} />
-          <span>{t('dashboard.currentPlan')} <b>{localizePlanText(currentPlan.name, locale)}</b></span>
+          <span>{t('dashboard.currentPlan')} <b>{localizePlan(currentPlan, locale).name}</b></span>
           <small>{statusLabel}</small>
           <Link className="text-link" href={localizedPath('/dashboard', locale)}>
             {t('dashboard.manageSubscription')} <ArrowRight size={14} />
@@ -71,7 +71,7 @@ export default async function PricingPage() {
       ) : (
         <div className="plan-grid">
           {plans.map((plan, index) => {
-            const features = Array.isArray(plan.features) ? (plan.features as string[]) : [];
+            const { name, description, features } = localizePlan(plan, locale);
             const isCurrent = currentPlan?.id === plan.id;
             const isPopular = index === 1 && !isCurrent;
             return (
@@ -80,11 +80,11 @@ export default async function PricingPage() {
                 className={`plan-card${isCurrent ? ' is-current' : ''}${isPopular ? ' is-highlight' : ''}`}
               >
                 <div className="plan-head">
-                  <span className="plan-name">{localizePlanText(plan.name, locale)}</span>
+                  <span className="plan-name">{name}</span>
                   {isCurrent && <span className="plan-badge is-current">{t('pricing.current')}</span>}
                   {isPopular && <span className="plan-badge">{t('pricing.mostPopular')}</span>}
                 </div>
-                {plan.description && <p className="plan-desc">{localizePlanText(plan.description, locale)}</p>}
+                {description && <p className="plan-desc">{description}</p>}
                 <div className="plan-price">
                   <strong>{formatMoney(plan.amountCents, plan.currency)}</strong>
                   <span>{t('pricing.perUser').replace('{interval}', intervalLabels[plan.interval] ?? plan.interval)}</span>
@@ -94,7 +94,7 @@ export default async function PricingPage() {
                 )}
                 <ul className="plan-features">
                   {features.map((feature) => (
-                    <li key={feature}><Check size={15} /><span>{localizePlanText(feature, locale)}</span></li>
+                    <li key={feature}><Check size={15} /><span>{feature}</span></li>
                   ))}
                 </ul>
                 {isCurrent ? (

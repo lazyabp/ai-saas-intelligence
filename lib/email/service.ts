@@ -9,6 +9,7 @@ import {
   type EmailTemplate
 } from '@/lib/db/schema';
 import type { Locale } from '@/lib/i18n';
+import { getAppSettings } from '@/lib/settings';
 import { isResendConfigured, sendResendEmail } from './resend';
 import {
   EMAIL_TEMPLATE_BY_CODE,
@@ -17,16 +18,15 @@ import {
   wrapEmailHtml
 } from './templates';
 
-const APP_NAME = 'API Intelligence';
-
 export function appUrl(path: string): string {
   const base = (process.env.BASE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
   return `${base}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
-export function defaultVariables(): Record<string, string> {
+export async function defaultVariables(): Promise<Record<string, string>> {
+  const { siteName } = await getAppSettings();
   return {
-    appName: APP_NAME,
+    appName: siteName,
     dashboardUrl: appUrl('/dashboard'),
     loginUrl: appUrl('/sign-in'),
     signInUrl: appUrl('/sign-in'),
@@ -123,7 +123,7 @@ export type SendTemplateResult = {
 /** Never throws — callers must not have their core flow broken by email delivery. */
 export async function sendTemplateEmail(input: SendTemplateInput): Promise<SendTemplateResult> {
   const locale: Locale = input.locale === 'zh' ? 'zh' : 'en';
-  const variables = { ...defaultVariables(), ...input.variables };
+  const variables = { ...(await defaultVariables()), ...input.variables };
   const template = await getEmailTemplate(input.code).catch((err) => {
     console.error('[email] Failed to load template:', err);
     return null;
@@ -200,7 +200,11 @@ export async function sendTemplateEmail(input: SendTemplateInput): Promise<SendT
     return { ok: false, status: 'failed', error };
   }
 
-  const html = wrapEmailHtml(renderTemplateText(bodySource, variables), APP_NAME, locale);
+  const html = wrapEmailHtml(
+    renderTemplateText(bodySource, variables),
+    String(variables.appName ?? 'API Intelligence'),
+    locale
+  );
   try {
     const { id } = await sendResendEmail({ to: input.to, subject, html });
     await writeEmailLog({

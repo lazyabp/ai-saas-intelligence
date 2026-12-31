@@ -325,6 +325,7 @@
   },
   "adminPlans": {
     "title": "套餐管理",
+    "zhFallbackHint": "留空则沿用英文内容。",
     "subtitle": "管理价格套餐，修改后自动同步 Stripe。",
     "name": "名称",
     "description": "描述",
@@ -405,6 +406,8 @@
   },
   "adminSettings": {
     "title": "系统设置",
+    "chinese": "中文",
+    "zhFallbackHint": "留空则沿用英文内容。",
     "subtitle": "配置站点和首页。",
     "general": "基本设置",
     "homepageSeo": "首页 SEO",
@@ -414,7 +417,7 @@
     "homeTitle": "首页标题",
     "homeKeywords": "关键词",
     "homeDescription": "描述",
-    "homeTitleHint": "浏览器标签显示的名称，建议 60 字符以内。",
+    "homeTitleHint": "首页浏览器标签显示的名称，其他页面标题自动附加站点名称；建议 60 字符以内。",
     "homeKeywordsHint": "用英文逗号分隔，现代搜索引擎基本忽略但保留无妨。",
     "homeDescriptionHint": "搜索结果摘要，建议 150~160 字符。",
     "announcementPlaceholder": "留空则隐藏公告栏",

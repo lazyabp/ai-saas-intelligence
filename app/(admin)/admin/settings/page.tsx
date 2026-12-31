@@ -42,11 +42,16 @@ export default async function AdminSettingsPage() {
         <CardContent>
           <SettingsForm
             siteName={current.siteName}
+            siteNameZh={current.siteNameZh}
             announcement={current.announcement}
+            announcementZh={current.announcementZh}
             signupEnabled={current.signupEnabled}
             homeTitle={current.homeTitle}
+            homeTitleZh={current.homeTitleZh}
             homeKeywords={current.homeKeywords}
+            homeKeywordsZh={current.homeKeywordsZh}
             homeDescription={current.homeDescription}
+            homeDescriptionZh={current.homeDescriptionZh}
           />
         </CardContent>
       </Card>

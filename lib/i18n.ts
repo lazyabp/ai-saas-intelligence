@@ -100,3 +100,82 @@ export function localizePlanText(text: string, locale: Locale): string {
   if (locale !== 'zh') return text;
   return PLAN_TEXT_ZH[text.trim().replace(/\s+/g, ' ').toLowerCase()] ?? text;
 }
+
+export type BilingualSettings = {
+  siteName: string;
+  siteNameZh?: string | null;
+  announcement: string;
+  announcementZh?: string | null;
+  homeTitle: string;
+  homeTitleZh?: string | null;
+  homeKeywords: string;
+  homeKeywordsZh?: string | null;
+  homeDescription: string;
+  homeDescriptionZh?: string | null;
+  signupEnabled?: boolean;
+};
+
+/** Pick the active locale's settings, falling back to the English/default value. */
+export function localizeSettings<T extends BilingualSettings>(
+  settings: T,
+  locale: Locale
+) {
+  const zh = locale === 'zh';
+  return {
+    siteName: zh ? settings.siteNameZh || settings.siteName : settings.siteName,
+    announcement: zh
+      ? settings.announcementZh || settings.announcement
+      : settings.announcement,
+    homeTitle: zh ? settings.homeTitleZh || settings.homeTitle : settings.homeTitle,
+    homeKeywords: zh
+      ? settings.homeKeywordsZh || settings.homeKeywords
+      : settings.homeKeywords,
+    homeDescription: zh
+      ? settings.homeDescriptionZh || settings.homeDescription
+      : settings.homeDescription,
+    signupEnabled: settings.signupEnabled ?? true
+  };
+}
+
+export type LocalizablePlan = {
+  id?: number;
+  name: string;
+  description: string | null;
+  features: unknown;
+  nameZh?: string | null;
+  descriptionZh?: string | null;
+  featuresZh?: unknown;
+};
+
+function asStringArray(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : [];
+}
+
+/** Resolve admin-authored bilingual plan copy, falling back to known seed translations. */
+export function localizePlan<T extends LocalizablePlan>(
+  plan: T,
+  locale: Locale
+): { name: string; description: string | null; features: string[] } {
+  const enFeatures = asStringArray(plan.features);
+  if (locale !== 'zh') {
+    return {
+      name: plan.name,
+      description: plan.description,
+      features: enFeatures
+    };
+  }
+  const zhFeatures = asStringArray(plan.featuresZh);
+  return {
+    name: plan.nameZh?.trim() || localizePlanText(plan.name, 'zh'),
+    description: plan.descriptionZh?.trim()
+      ? plan.descriptionZh
+      : plan.description
+        ? localizePlanText(plan.description, 'zh')
+        : null,
+    features: (zhFeatures.length > 0 ? zhFeatures : enFeatures).map((f) =>
+      localizePlanText(f, 'zh')
+    )
+  };
+}

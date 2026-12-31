@@ -80,7 +80,9 @@ export const invitations = pgTable('invitations', {
 export const plans = pgTable('plans', {
   id: serial('id').primaryKey(),
   name: varchar('name', { length: 50 }).notNull(),
+  nameZh: varchar('name_zh', { length: 50 }),
   description: text('description'),
+  descriptionZh: text('description_zh'),
   stripeProductId: text('stripe_product_id').unique(),
   stripePriceId: text('stripe_price_id').unique(),
   amountCents: integer('amount_cents').notNull(),
@@ -89,6 +91,9 @@ export const plans = pgTable('plans', {
   trialDays: integer('trial_days').notNull().default(7),
   features: jsonb('features')
     .notNull()
+    .default(sql`'[]'::jsonb`),
+  featuresZh: jsonb('features_zh')
+    .$type<string[]>()
     .default(sql`'[]'::jsonb`),
   sortOrder: integer('sort_order').notNull().default(0),
   active: boolean('active').notNull().default(true),
