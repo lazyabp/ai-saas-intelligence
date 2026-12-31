@@ -1,0 +1,310 @@
+import 'server-only';
+import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
+import { db } from '@/lib/db/drizzle';
+import {
+  emailLogs,
+  emailTemplates,
+  teamMembers,
+  users,
+  type EmailTemplate
+} from '@/lib/db/schema';
+import type { Locale } from '@/lib/i18n';
+import { isResendConfigured, sendResendEmail } from './resend';
+import {
+  EMAIL_TEMPLATE_BY_CODE,
+  EMAIL_TEMPLATE_DEFAULTS,
+  renderTemplateText,
+  wrapEmailHtml
+} from './templates';
+
+const APP_NAME = 'API Intelligence';
+
+export function appUrl(path: string): string {
+  const base = (process.env.BASE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+  return `${base}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
+export function defaultVariables(): Record<string, string> {
+  return {
+    appName: APP_NAME,
+    dashboardUrl: appUrl('/dashboard'),
+    loginUrl: appUrl('/sign-in'),
+    signInUrl: appUrl('/sign-in'),
+    pricingUrl: appUrl('/pricing'),
+    homeUrl: appUrl('/')
+  };
+}
+
+/** Idempotently create default email templates for all supported event codes. */
+export async function seedEmailTemplates(): Promise<void> {
+  for (const item of EMAIL_TEMPLATE_DEFAULTS) {
+    await db
+      .insert(emailTemplates)
+      .values({
+        code: item.code,
+        name: item.name,
+        description: item.description,
+        subjectEn: item.subjectEn,
+        bodyEn: item.bodyEn,
+        subjectZh: item.subjectZh,
+        bodyZh: item.bodyZh,
+        enabled: true
+      })
+      .onConflictDoNothing({ target: emailTemplates.code });
+  }
+}
+
+export async function listEmailTemplates(): Promise<EmailTemplate[]> {
+  await seedEmailTemplates();
+  return db.select().from(emailTemplates).orderBy(emailTemplates.id);
+}
+
+export async function getEmailTemplate(code: string): Promise<EmailTemplate | null> {
+  const [row] = await db
+    .select()
+    .from(emailTemplates)
+    .where(eq(emailTemplates.code, code))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function updateEmailTemplate(
+  id: number,
+  data: {
+    name: string;
+    description?: string | null;
+    subjectEn: string;
+    bodyEn: string;
+    subjectZh: string;
+    bodyZh: string;
+    enabled: boolean;
+  }
+): Promise<EmailTemplate | null> {
+  const [row] = await db
+    .update(emailTemplates)
+    .set({ ...data, updatedAt: new Date() })
+    .where(eq(emailTemplates.id, id))
+    .returning();
+  return row ?? null;
+}
+
+async function writeEmailLog(entry: {
+  templateCode: string;
+  locale: Locale;
+  toEmail: string;
+  subject: string;
+  status: 'sent' | 'failed' | 'skipped';
+  providerId?: string | null;
+  error?: string | null;
+}) {
+  try {
+    await db.insert(emailLogs).values(entry);
+  } catch (err) {
+    console.error('[email] Failed to write email log:', err);
+  }
+}
+
+export type SendTemplateInput = {
+  code: string;
+  to: string;
+  locale?: Locale;
+  variables?: Record<string, unknown>;
+  /** Bypass short-window duplicate suppression (used by admin test sends). */
+  allowDuplicate?: boolean;
+};
+
+export type SendTemplateResult = {
+  ok: boolean;
+  status: 'sent' | 'failed' | 'skipped';
+  providerId?: string;
+  error?: string;
+};
+
+/** Never throws — callers must not have their core flow broken by email delivery. */
+export async function sendTemplateEmail(input: SendTemplateInput): Promise<SendTemplateResult> {
+  const locale: Locale = input.locale === 'zh' ? 'zh' : 'en';
+  const variables = { ...defaultVariables(), ...input.variables };
+  const template = await getEmailTemplate(input.code).catch((err) => {
+    console.error('[email] Failed to load template:', err);
+    return null;
+  });
+  const builtin = EMAIL_TEMPLATE_BY_CODE.get(input.code);
+  const subjectSource =
+    locale === 'zh' ? template?.subjectZh ?? builtin?.subjectZh : template?.subjectEn ?? builtin?.subjectEn;
+  const bodySource =
+    locale === 'zh' ? template?.bodyZh ?? builtin?.bodyZh : template?.bodyEn ?? builtin?.bodyEn;
+
+  if (!subjectSource || !bodySource) {
+    const error = `Unknown email template: ${input.code}`;
+    console.error('[email]', error);
+    await writeEmailLog({
+      templateCode: input.code,
+      locale,
+      toEmail: input.to,
+      subject: '',
+      status: 'failed',
+      error
+    });
+    return { ok: false, status: 'failed', error };
+  }
+
+  const subject = renderTemplateText(subjectSource, variables);
+
+  // Webhook retries and checkout success callbacks can both trigger the same
+  // subscription notification. Suppress identical successful sends within 60s.
+  if (!input.allowDuplicate) {
+    const recent = await db
+      .select({ id: emailLogs.id })
+      .from(emailLogs)
+      .where(
+        and(
+          eq(emailLogs.templateCode, input.code),
+          eq(emailLogs.toEmail, input.to),
+          eq(emailLogs.subject, subject),
+          eq(emailLogs.status, 'sent'),
+          gt(emailLogs.createdAt, new Date(Date.now() - 60_000))
+        )
+      )
+      .limit(1)
+      .catch((err) => {
+        console.error('[email] Duplicate check failed:', err);
+        return [];
+      });
+    if (recent.length > 0) {
+      return { ok: true, status: 'skipped', error: 'Duplicate suppressed' };
+    }
+  }
+
+  if (template && !template.enabled) {
+    await writeEmailLog({
+      templateCode: input.code,
+      locale,
+      toEmail: input.to,
+      subject,
+      status: 'skipped',
+      error: 'Template disabled'
+    });
+    return { ok: false, status: 'skipped', error: 'Template disabled' };
+  }
+  if (!isResendConfigured()) {
+    const error = 'Resend is not configured (RESEND_API_KEY / RESEND_FROM_EMAIL missing)';
+    console.error('[email]', error);
+    await writeEmailLog({
+      templateCode: input.code,
+      locale,
+      toEmail: input.to,
+      subject,
+      status: 'failed',
+      error
+    });
+    return { ok: false, status: 'failed', error };
+  }
+
+  const html = wrapEmailHtml(renderTemplateText(bodySource, variables), APP_NAME, locale);
+  try {
+    const { id } = await sendResendEmail({ to: input.to, subject, html });
+    await writeEmailLog({
+      templateCode: input.code,
+      locale,
+      toEmail: input.to,
+      subject,
+      status: 'sent',
+      providerId: id
+    });
+    return { ok: true, status: 'sent', providerId: id };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`[email] Failed to send "${input.code}" to ${input.to}:`, err);
+    await writeEmailLog({
+      templateCode: input.code,
+      locale,
+      toEmail: input.to,
+      subject,
+      status: 'failed',
+      error: message.slice(0, 1000)
+    });
+    return { ok: false, status: 'failed', error: message };
+  }
+}
+
+export async function notifyUser(
+  userId: number,
+  code: string,
+  variables?: Record<string, unknown>,
+  locale: Locale = 'en'
+): Promise<SendTemplateResult> {
+  try {
+    const [user] = await db
+      .select({ email: users.email, name: users.name, deletedAt: users.deletedAt })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+    if (!user || user.deletedAt) {
+      return { ok: false, status: 'skipped', error: 'User not found or deleted' };
+    }
+    return await sendTemplateEmail({
+      code,
+      to: user.email,
+      locale,
+      variables: {
+        userName: user.name || user.email.split('@')[0],
+        userEmail: user.email,
+        ...variables
+      }
+    });
+  } catch (err) {
+    console.error(`[email] notifyUser(${userId}, ${code}) failed:`, err);
+    return { ok: false, status: 'failed', error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/** Notify every owner of a team (used for billing / subscription events). */
+export async function notifyTeamOwners(
+  teamId: number,
+  code: string,
+  variables?: Record<string, unknown>,
+  locale: Locale = 'en'
+): Promise<void> {
+  try {
+    const rows = await db
+      .select({ userId: users.id })
+      .from(teamMembers)
+      .innerJoin(users, eq(users.id, teamMembers.userId))
+      .where(
+        and(
+          eq(teamMembers.teamId, teamId),
+          eq(teamMembers.role, 'owner'),
+          isNull(users.deletedAt)
+        )
+      );
+    await Promise.all(rows.map((r) => notifyUser(r.userId, code, variables, locale)));
+  } catch (err) {
+    console.error(`[email] notifyTeamOwners(${teamId}, ${code}) failed:`, err);
+  }
+}
+
+export async function listEmailLogs(page = 1, pageSize = 20, status?: string) {
+  const offset = (page - 1) * pageSize;
+  const where =
+    status && ['sent', 'failed', 'skipped'].includes(status)
+      ? eq(emailLogs.status, status)
+      : undefined;
+  const rows = await db
+    .select()
+    .from(emailLogs)
+    .where(where)
+    .orderBy(desc(emailLogs.id))
+    .limit(pageSize)
+    .offset(offset);
+  const [total] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(emailLogs)
+    .where(where);
+  return {
+    rows,
+    total: total?.count ?? 0,
+    page,
+    pageSize,
+    totalPages: Math.max(1, Math.ceil((total?.count ?? 0) / pageSize))
+  };
+}

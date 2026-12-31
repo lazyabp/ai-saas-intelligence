@@ -14,6 +14,8 @@ import {
 import { setSession } from './session';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { getServerLocale } from '@/lib/i18n-server';
+import { notifyUser } from '@/lib/email/service';
 
 // ---------- Node fetch 代理（只影响 OAuth 模块内的 fetch 调用） ----------
 // Node v22 原生 fetch（undici）不认系统代理，也不认 HTTP_PROXY 环境变量。
@@ -316,6 +318,9 @@ export async function resolveOAuthUser(
     ipAddress: ''
   };
   await db.insert(activityLogs).values(activity);
+
+  const locale = await getServerLocale().catch(() => 'en' as const);
+  await notifyUser(createdUser.id, 'welcome', {}, locale);
 
   return createdUser;
 }

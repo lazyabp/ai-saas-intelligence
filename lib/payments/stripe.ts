@@ -10,6 +10,7 @@ import {
 } from '@/lib/db/queries';
 import { getServerLocale } from '@/lib/i18n-server';
 import { localizedPath } from '@/lib/i18n';
+import { notifyTeamOwners } from '@/lib/email/service';
 
 let stripeClient: Stripe | null = null;
 
@@ -270,10 +271,30 @@ async function findTeamForStripeEvent(
   return null;
 }
 
+async function notifySubscriptionEvent(
+  teamId: number,
+  code: 'subscription_activated' | 'subscription_canceled' | 'subscription_past_due',
+  planName: string | null
+) {
+  const [team] = await db
+    .select({ name: teams.name })
+    .from(teams)
+    .where(eq(teams.id, teamId))
+    .limit(1);
+  const locale = await getServerLocale().catch(() => 'en' as const);
+  await notifyTeamOwners(
+    teamId,
+    code,
+    { teamName: team?.name ?? '', planName: planName ?? '' },
+    locale
+  );
+}
+
 async function applySubscriptionToTeam(
   teamId: number,
   subscription: Stripe.Subscription,
-  customerId: string | null
+  customerId: string | null,
+  notify = true
 ) {
   const status = subscription.status;
 
@@ -294,6 +315,9 @@ async function applySubscriptionToTeam(
       planName: product.name,
       subscriptionStatus: status
     });
+    if (notify) {
+      await notifySubscriptionEvent(teamId, 'subscription_activated', product.name);
+    }
     return;
   }
 
@@ -302,6 +326,11 @@ async function applySubscriptionToTeam(
     status === 'unpaid' ||
     status === 'incomplete_expired'
   ) {
+    const [current] = await db
+      .select({ planName: teams.planName })
+      .from(teams)
+      .where(eq(teams.id, teamId))
+      .limit(1);
     await updateTeamSubscription(teamId, {
       stripeSubscriptionId: null,
       stripeProductId: null,
@@ -309,6 +338,9 @@ async function applySubscriptionToTeam(
       planName: null,
       subscriptionStatus: status
     });
+    if (notify) {
+      await notifySubscriptionEvent(teamId, 'subscription_canceled', current?.planName ?? null);
+    }
     return;
   }
 
@@ -317,6 +349,9 @@ async function applySubscriptionToTeam(
     .update(teams)
     .set({ subscriptionStatus: status, updatedAt: new Date() })
     .where(eq(teams.id, teamId));
+  if (notify && status === 'past_due') {
+    await notifySubscriptionEvent(teamId, 'subscription_past_due', null);
+  }
 }
 
 export async function handleSubscriptionChange(
@@ -645,7 +680,8 @@ export async function syncSubscriptionsFromStripe() {
       const subscription = await stripe.subscriptions.retrieve(summary.id, {
         expand: ['items.data.price.product']
       });
-      await applySubscriptionToTeam(team.id, subscription, customerId);
+      // Manual bulk resync must not send a notification per subscription.
+      await applySubscriptionToTeam(team.id, subscription, customerId, false);
       synced += 1;
     }
 

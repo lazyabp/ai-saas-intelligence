@@ -20,7 +20,10 @@ export default async function AdminSettingsPage() {
       ? 'configured'
       : 'missing',
     BASE_URL: process.env.BASE_URL ?? 'missing',
-    AUTH_SECRET: process.env.AUTH_SECRET ? 'configured' : 'missing'
+    AUTH_SECRET: process.env.AUTH_SECRET ? 'configured' : 'missing',
+    RESEND_API_KEY: process.env.RESEND_API_KEY ? 'configured' : 'missing',
+    RESEND_FROM_EMAIL: process.env.RESEND_FROM_EMAIL ?? 'missing',
+    UPLOADTHING_TOKEN: process.env.UPLOADTHING_TOKEN ? 'configured' : 'missing'
   };
 
   return (

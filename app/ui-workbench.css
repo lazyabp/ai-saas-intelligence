@@ -832,7 +832,16 @@
 /* Subscription pricing plans */
 .ui-workbench .plan-grid { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px }
 .ui-workbench .plan-card { border:1px solid var(--line);border-radius:6px;background:var(--card-bg);padding:18px;display:flex;flex-direction:column }
-.ui-workbench .plan-card.is-highlight { border-color:var(--blue);box-shadow:0 0 0 1px var(--blue) }
+.ui-workbench .plan-card.is-highlight, .ui-workbench .plan-card.is-current { border-color:var(--blue);box-shadow:0 0 0 1px var(--blue) }
+.ui-workbench .plan-card.is-current { background:color-mix(in srgb,var(--blue) 3%,var(--card-bg)) }
+.ui-workbench .plan-badge.is-current { background:var(--blue);color:#fff }
+.ui-workbench .plan-current-btn { height:36px;font-size:13px;opacity:.85;cursor:default }
+.ui-workbench .plan-current-banner { display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:11px 14px;margin-bottom:14px;border:1px solid #c9d7ff;background:#eff3ff;border-radius:6px;font-size:13px;color:var(--foreground) }
+.ui-workbench.dark .plan-current-banner { border-color:#33456e;background:#1d2942 }
+.ui-workbench .plan-current-banner svg { color:var(--blue);flex:none }
+.ui-workbench .plan-current-banner b { font-weight:650 }
+.ui-workbench .plan-current-banner small { color:var(--muted-text);font-size:12px }
+.ui-workbench .plan-current-banner .text-link { margin-left:auto }
 .ui-workbench .plan-head { display:flex;align-items:center;justify-content:space-between;gap:8px }
 .ui-workbench .plan-name { font-size:17px;font-weight:650;letter-spacing:-.3px }
 .ui-workbench .plan-badge { font-size:11px;font-weight:600;color:var(--blue);background:#edf1ff;border-radius:4px;padding:3px 7px;white-space:nowrap }

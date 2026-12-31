@@ -77,3 +77,26 @@ export function translate(locale: Locale, key: string, fallback?: string): strin
 export function t(key: string, fallback?: string): string {
   return translate(CURRENT_LOCALE, key, fallback);
 }
+
+// Database plan copy is authored in English; translate known seed copy for zh,
+// and fall back to the original DB text for custom/admin-authored plans.
+const PLAN_TEXT_ZH: Record<string, string> = {
+  base: '基础版',
+  plus: '进阶版',
+  pro: '专业版',
+  'base subscription plan': '基础订阅套餐',
+  'plus subscription plan': '进阶订阅套餐',
+  'pro subscription plan': '专业订阅套餐',
+  'unlimited usage': '无限用量',
+  'unlimited workspace members': '无限工作区成员',
+  'email support': '邮件支持',
+  'everything in base, and:': '包含基础版全部功能，以及：',
+  'verything in base, and:': '包含基础版全部功能，以及：',
+  'early access to new features': '抢先体验新功能',
+  '24/7 support + slack access': '7×24 小时支持 + Slack 通道'
+};
+
+export function localizePlanText(text: string, locale: Locale): string {
+  if (locale !== 'zh') return text;
+  return PLAN_TEXT_ZH[text.trim().replace(/\s+/g, ' ').toLowerCase()] ?? text;
+}

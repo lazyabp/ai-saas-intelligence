@@ -120,6 +120,9 @@ function Header() {
           <Link href={localizedHref('/calculator')} className="hidden sm:inline text-sm font-medium text-gray-700 hover:text-gray-900">
             {t('nav.calculator')}
           </Link>
+          <Link href={localizedHref('/pricing')} className="hidden sm:inline text-sm font-medium text-gray-700 hover:text-gray-900">
+            {t('nav.pricing')}
+          </Link>
           <Link href={localizedHref('/compare')} className="hidden sm:inline text-sm font-medium text-gray-700 hover:text-gray-900">
             {t('nav.compare')}
           </Link>

@@ -28,6 +28,11 @@ import {
 } from '@/lib/auth/middleware';
 import { getServerLocale, getServerT } from '@/lib/i18n-server';
 import { localizedPath } from '@/lib/i18n';
+import {
+  appUrl,
+  notifyUser,
+  sendTemplateEmail
+} from '@/lib/email/service';
 
 async function logActivity(
   teamId: number | null | undefined,
@@ -228,7 +233,8 @@ export const signUp = validatedAction(signUpSchema, async (data, formData) => {
   await Promise.all([
     db.insert(teamMembers).values(newTeamMember),
     logActivity(teamId, createdUser.id, ActivityType.SIGN_UP),
-    setSession(createdUser)
+    setSession(createdUser),
+    notifyUser(createdUser.id, 'welcome', {}, await getServerLocale())
   ]);
 
   const redirectTo = formData.get('redirect') as string | null;
@@ -301,7 +307,8 @@ export const updatePassword = validatedActionWithUser(
         .update(users)
         .set({ passwordHash: newPasswordHash })
         .where(eq(users.id, user.id)),
-      logActivity(userWithTeam?.teamId, user.id, ActivityType.UPDATE_PASSWORD)
+      logActivity(userWithTeam?.teamId, user.id, ActivityType.UPDATE_PASSWORD),
+      notifyUser(user.id, 'password_changed', {}, await getServerLocale())
     ]);
 
     return {
@@ -340,6 +347,15 @@ export const deleteAccount = validatedActionWithUser(
       user.id,
       ActivityType.DELETE_ACCOUNT
     );
+
+    // Send before soft-deleting the user, since notifyUser skips deleted rows.
+    await sendTemplateEmail({
+      code: 'account_deleted',
+      to: user.email,
+      locale: await getServerLocale(),
+      variables: { userName: user.name || user.email.split('@')[0] },
+      allowDuplicate: true
+    });
 
     // Soft delete
     await db
@@ -380,7 +396,8 @@ export const updateAccount = validatedActionWithUser(
 
     await Promise.all([
       db.update(users).set({ name, email }).where(eq(users.id, user.id)),
-      logActivity(userWithTeam?.teamId, user.id, ActivityType.UPDATE_ACCOUNT)
+      logActivity(userWithTeam?.teamId, user.id, ActivityType.UPDATE_ACCOUNT),
+      notifyUser(user.id, 'account_updated', { userEmail: email, userName: name }, await getServerLocale())
     ]);
 
     return { name, success: t('general.accountUpdated') };
@@ -406,6 +423,17 @@ export const removeTeamMember = validatedActionWithUser(
       return { error: t('team.onlyOwnerCanRemove') };
     }
 
+    const [removed] = await db
+      .select({ userId: teamMembers.userId })
+      .from(teamMembers)
+      .where(
+        and(
+          eq(teamMembers.id, memberId),
+          eq(teamMembers.teamId, userWithTeam.teamId)
+        )
+      )
+      .limit(1);
+
     await db
       .delete(teamMembers)
       .where(
@@ -420,6 +448,20 @@ export const removeTeamMember = validatedActionWithUser(
       user.id,
       ActivityType.REMOVE_TEAM_MEMBER
     );
+
+    if (removed) {
+      const [team] = await db
+        .select({ name: teams.name })
+        .from(teams)
+        .where(eq(teams.id, userWithTeam.teamId))
+        .limit(1);
+      await notifyUser(
+        removed.userId,
+        'team_member_removed',
+        { teamName: team?.name ?? '' },
+        await getServerLocale()
+      );
+    }
 
     return { success: t('team.memberRemoved') };
   }
@@ -476,13 +518,16 @@ export const inviteTeamMember = validatedActionWithUser(
     }
 
     // Create a new invitation
-    await db.insert(invitations).values({
-      teamId: userWithTeam.teamId,
-      email,
-      role,
-      invitedBy: user.id,
-      status: 'pending'
-    });
+    const [invitation] = await db
+      .insert(invitations)
+      .values({
+        teamId: userWithTeam.teamId,
+        email,
+        role,
+        invitedBy: user.id,
+        status: 'pending'
+      })
+      .returning();
 
     await logActivity(
       userWithTeam.teamId,
@@ -490,8 +535,24 @@ export const inviteTeamMember = validatedActionWithUser(
       ActivityType.INVITE_TEAM_MEMBER
     );
 
-    // TODO: Send invitation email and include ?inviteId={id} to sign-up URL
-    // await sendInvitationEmail(email, userWithTeam.team.name, role)
+    if (invitation) {
+      const [team] = await db
+        .select({ name: teams.name })
+        .from(teams)
+        .where(eq(teams.id, userWithTeam.teamId))
+        .limit(1);
+      await sendTemplateEmail({
+        code: 'team_invitation',
+        to: email,
+        locale: await getServerLocale(),
+        variables: {
+          inviterName: user.name || user.email,
+          teamName: team?.name ?? '',
+          role,
+          inviteUrl: appUrl(`/sign-up?inviteId=${invitation.id}`)
+        }
+      });
+    }
 
     return { success: t('team.inviteSent') };
   }

@@ -102,6 +102,32 @@ export const settings = pgTable('settings', {
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 });
 
+export const emailTemplates = pgTable('email_templates', {
+  id: serial('id').primaryKey(),
+  code: varchar('code', { length: 64 }).notNull().unique(),
+  name: varchar('name', { length: 160 }).notNull(),
+  description: text('description'),
+  subjectEn: varchar('subject_en', { length: 255 }).notNull(),
+  bodyEn: text('body_en').notNull(),
+  subjectZh: varchar('subject_zh', { length: 255 }).notNull(),
+  bodyZh: text('body_zh').notNull(),
+  enabled: boolean('enabled').notNull().default(true),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+});
+
+export const emailLogs = pgTable('email_logs', {
+  id: serial('id').primaryKey(),
+  templateCode: varchar('template_code', { length: 64 }).notNull(),
+  locale: varchar('locale', { length: 10 }).notNull().default('en'),
+  toEmail: varchar('to_email', { length: 255 }).notNull(),
+  subject: varchar('subject', { length: 255 }).notNull(),
+  status: varchar('status', { length: 20 }).notNull(),
+  providerId: varchar('provider_id', { length: 100 }),
+  error: text('error'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+});
+
 export const plansRelations = relations(plans, ({ many }) => ({
   teams: many(teams),
 }));
@@ -172,6 +198,9 @@ export type NewInvitation = typeof invitations.$inferInsert;
 export type Plan = typeof plans.$inferSelect;
 export type NewPlan = typeof plans.$inferInsert;
 export type Setting = typeof settings.$inferSelect;
+export type EmailTemplate = typeof emailTemplates.$inferSelect;
+export type NewEmailTemplate = typeof emailTemplates.$inferInsert;
+export type EmailLog = typeof emailLogs.$inferSelect;
 export type TeamDataWithMembers = Team & {
   teamMembers: (TeamMember & {
     user: Pick<User, 'id' | 'name' | 'email'>;

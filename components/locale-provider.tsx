@@ -8,7 +8,7 @@ import {
   useMemo,
   useState
 } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import {
   getLocaleFromPathname,
   localizedPath,
@@ -41,7 +41,6 @@ export function LocaleProvider({
     stripLocalePrefix(initialPathname)
   );
   const routerPathname = usePathname();
-  const router = useRouter();
 
   // URL 是语言的唯一真相源：客户端导航或前进/后退时以浏览器地址栏为准同步
   useEffect(() => {
@@ -59,10 +58,12 @@ export function LocaleProvider({
     (next: Locale) => {
       if (next === locale) return;
       const target = `${localizedPath(pathname, next)}${window.location.search}`;
-      setLocaleState(next);
-      router.push(target);
+      // Middleware rewrites /zh/<path> to the same internal route as /<path>, so a
+      // soft router.push can reuse the previous locale's cached RSC payload. A full
+      // document navigation guarantees server components and metadata re-render.
+      window.location.assign(target);
     },
-    [locale, pathname, router]
+    [locale, pathname]
   );
 
   const localizedHref = useCallback(
