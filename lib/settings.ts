@@ -7,6 +7,7 @@ import {
   type TranslatableSettingKey
 } from '@/lib/i18n-entities';
 import {
+  loadTranslationRows,
   loadTranslations,
   translateEntityValue
 } from '@/lib/i18n-translations';
@@ -111,6 +112,33 @@ export async function getSettingsTranslations(
   for (const key of TRANSLATABLE_SETTING_KEYS) {
     const value = map.get(`${key}.value`);
     result[key] = typeof value === 'string' ? value : '';
+  }
+  return result;
+}
+
+/** Batch raw setting translations for every locale (admin settings form tabs). */
+export async function getSettingsTranslationsByLocale(
+  locales: string[]
+): Promise<Record<string, Record<TranslatableSettingKey, string>>> {
+  const result: Record<string, Record<TranslatableSettingKey, string>> = {};
+  for (const locale of locales) {
+    const empty = {} as Record<TranslatableSettingKey, string>;
+    for (const key of TRANSLATABLE_SETTING_KEYS) empty[key] = '';
+    result[locale] = empty;
+  }
+  if (locales.length === 0) return result;
+  const rows = await loadTranslationRows({
+    entityType: 'setting',
+    entityIds: [...TRANSLATABLE_SETTING_KEYS],
+    fields: ['value'],
+    locales
+  });
+  for (const row of rows) {
+    const bucket = result[row.locale];
+    if (!bucket) continue;
+    if (!(row.entityId in bucket)) continue;
+    bucket[row.entityId as TranslatableSettingKey] =
+      typeof row.value === 'string' ? row.value : '';
   }
   return result;
 }

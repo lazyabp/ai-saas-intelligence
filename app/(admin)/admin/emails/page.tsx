@@ -2,8 +2,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { requireAdmin } from '@/lib/auth/middleware';
 import { getUser } from '@/lib/db/queries';
 import { getServerT } from '@/lib/i18n-server';
+import { getEnabledLocales } from '@/lib/i18n-registry';
 import { getResendFrom, isResendConfigured } from '@/lib/email/resend';
-import { listEmailTemplatesWithTranslations } from '@/lib/email/service';
+import { listEmailTemplatesForAdmin } from '@/lib/email/service';
 import { EMAIL_TEMPLATE_BY_CODE } from '@/lib/email/templates';
 import { EmailTemplateActions } from '@/components/intelligence/email-admin-forms';
 
@@ -12,8 +13,11 @@ export const dynamic = 'force-dynamic';
 export default async function AdminEmailTemplatesPage() {
   const t = await getServerT();
   await requireAdmin();
+  const locales = await getEnabledLocales();
+  const defaultLocale = locales.find((item) => item.isDefault)?.code ?? 'en';
+  const transLocales = locales.filter((item) => item.code !== defaultLocale);
   const [templates, admin] = await Promise.all([
-    listEmailTemplatesWithTranslations(),
+    listEmailTemplatesForAdmin(transLocales.map((item) => item.code)),
     getUser()
   ]);
   const configured = isResendConfigured();
@@ -53,7 +57,7 @@ export default async function AdminEmailTemplatesPage() {
               <tr className="border-b border-gray-200 text-left text-gray-600">
                 <th className="py-2 pr-3">{t('adminEmails.code')}</th>
                 <th className="py-2 pr-3">{t('adminEmails.name')}</th>
-                <th className="py-2 pr-3">Subject (EN / 中文)</th>
+                <th className="py-2 pr-3">{t('adminMail.subject')}</th>
                 <th className="py-2 pr-3">{t('adminEmails.status')}</th>
                 <th className="py-2 pr-3">{t('adminEmails.variables')}</th>
                 <th className="py-2">{t('adminEmails.actions')}</th>
@@ -73,7 +77,21 @@ export default async function AdminEmailTemplatesPage() {
                     </td>
                     <td className="py-2 pr-3">
                       <div>{template.subjectEn}</div>
-                      <div className="mt-0.5 text-gray-500">{template.subjectZh}</div>
+                      {transLocales.map((loc) => {
+                        const subject = template.translations?.[loc.code]?.subject;
+                        return (
+                          <div key={loc.code} className="mt-0.5 text-gray-500">
+                            <span className="mr-1 text-[10px] uppercase text-gray-400">
+                              {loc.code}
+                            </span>
+                            {subject || (
+                              <span className="text-gray-400">
+                                {t('adminI18n.statusMissing')}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
                     </td>
                     <td className="py-2 pr-3">
                       <span

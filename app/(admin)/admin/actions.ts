@@ -9,6 +9,14 @@ import {
   deleteEntityTranslations,
   writeTranslationValue
 } from '@/lib/i18n-translations';
+import { TRANSLATABLE_SETTING_KEYS } from '@/lib/i18n-entities';
+import { getEnabledLocales } from '@/lib/i18n-registry';
+import {
+  PLAN_TRANSLATION_FIELDS,
+  SETTING_TRANSLATION_FIELDS,
+  parseTranslationFormData,
+  writeEntityLocaleTranslations
+} from '@/lib/i18n-admin';
 import { validatedActionWithAdmin } from '@/lib/auth/middleware';
 import { getUser } from '@/lib/db/queries';
 import { cancelStripeSubscription, createPlanInStripe, hasStripeKey, syncPlanInStripe, syncSubscriptionsFromStripe } from '@/lib/payments/stripe';
@@ -17,15 +25,14 @@ function revalidateAdmin() {
   revalidatePath('/admin');
   revalidatePath('/admin/plans');
   revalidatePath('/admin/users');
+  revalidatePath('/admin/translations');
   revalidatePath('/pricing');
 }
 
 const planSchema = z.object({
   id: z.coerce.number().int().positive().optional(),
   name: z.string().min(1, 'Plan name is required').max(50),
-  nameZh: z.string().max(50).default(''),
   description: z.string().max(500).optional(),
-  descriptionZh: z.string().max(500).default(''),
   amountCents: z.coerce
     .number({ invalid_type_error: 'Price is required' })
     .int('Price must be a whole number of cents')
@@ -34,20 +41,79 @@ const planSchema = z.object({
   interval: z.enum(['day', 'week', 'month', 'year']).default('month'),
   trialDays: z.coerce.number().int().min(0).max(365).default(7),
   features: z.string().default(''),
-  featuresZh: z.string().default(''),
   sortOrder: z.coerce.number().int().default(0)
 });
 
+async function readPlanTranslations(formData: FormData) {
+  const enabled = await getEnabledLocales();
+  const defaultLocale = enabled.find((item) => item.isDefault)?.code ?? 'en';
+  const translationLocales = enabled
+    .map((item) => item.code)
+    .filter((code) => code !== defaultLocale);
+  const parsed = parseTranslationFormData(
+    formData,
+    PLAN_TRANSLATION_FIELDS,
+    translationLocales
+  );
+  if (parsed.error) return { error: parsed.error as string };
+  const byLocale: Record<
+    string,
+    { name: string; description: string; features: string[] }
+  > = {};
+  for (const locale of parsed.locales) {
+    const values = parsed.values[locale] ?? {};
+    byLocale[locale] = {
+      name: typeof values.name === 'string' ? values.name : '',
+      description: typeof values.description === 'string' ? values.description : '',
+      features: Array.isArray(values.features) ? values.features : []
+    };
+  }
+  return { byLocale, locales: parsed.locales };
+}
+
+async function writePlanTranslations(
+  executor: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  planId: number,
+  byLocale: Record<
+    string,
+    { name: string; description: string; features: string[] }
+  >,
+  locales: string[],
+  updatedBy: number
+) {
+  for (const locale of locales) {
+    const values = byLocale[locale];
+    if (!values) continue;
+    await writeEntityLocaleTranslations({
+      entityType: 'plan',
+      entityId: planId,
+      locale,
+      values: {
+        name: values.name,
+        description: values.description,
+        features: values.features
+      },
+      updatedBy,
+      executor
+    });
+  }
+}
+
 export const savePlan = validatedActionWithAdmin(
   planSchema,
-  async (data, _formData, admin) => {
+  async (data, formData, admin) => {
     const splitLines = (value: string) =>
       value
         .split('\n')
         .map((line) => line.trim())
         .filter(Boolean);
     const features = splitLines(data.features);
-    const featuresZh = splitLines(data.featuresZh);
+
+    const translationInput = await readPlanTranslations(formData);
+    if ('error' in translationInput) {
+      return { error: translationInput.error };
+    }
+    const { byLocale, locales } = translationInput;
 
     if (data.id) {
       const planId = data.id;
@@ -99,33 +165,7 @@ export const savePlan = validatedActionWithAdmin(
           })
           .where(eq(plans.id, planId));
 
-        await writeTranslationValue({
-          entityType: 'plan',
-          entityId: planId,
-          field: 'name',
-          locale: 'zh',
-          value: data.nameZh.trim(),
-          updatedBy: admin.id,
-          executor: tx
-        });
-        await writeTranslationValue({
-          entityType: 'plan',
-          entityId: planId,
-          field: 'description',
-          locale: 'zh',
-          value: data.descriptionZh.trim(),
-          updatedBy: admin.id,
-          executor: tx
-        });
-        await writeTranslationValue({
-          entityType: 'plan',
-          entityId: planId,
-          field: 'features',
-          locale: 'zh',
-          value: featuresZh,
-          updatedBy: admin.id,
-          executor: tx
-        });
+        await writePlanTranslations(tx, planId, byLocale, locales, admin.id);
       });
 
       revalidateAdmin();
@@ -166,33 +206,7 @@ export const savePlan = validatedActionWithAdmin(
         })
         .returning();
 
-      await writeTranslationValue({
-        entityType: 'plan',
-        entityId: row.id,
-        field: 'name',
-        locale: 'zh',
-        value: data.nameZh.trim(),
-        updatedBy: admin.id,
-        executor: tx
-      });
-      await writeTranslationValue({
-        entityType: 'plan',
-        entityId: row.id,
-        field: 'description',
-        locale: 'zh',
-        value: data.descriptionZh.trim(),
-        updatedBy: admin.id,
-        executor: tx
-      });
-      await writeTranslationValue({
-        entityType: 'plan',
-        entityId: row.id,
-        field: 'features',
-        locale: 'zh',
-        value: featuresZh,
-        updatedBy: admin.id,
-        executor: tx
-      });
+      await writePlanTranslations(tx, row.id, byLocale, locales, admin.id);
       return row;
     });
 
@@ -295,21 +309,30 @@ export const deleteUser = validatedActionWithAdmin(
 
 const settingsSchema = z.object({
   siteName: z.string().min(1, 'Site name is required').max(60),
-  siteNameZh: z.string().max(60).default(''),
   announcement: z.string().max(280).default(''),
-  announcementZh: z.string().max(280).default(''),
   signupEnabled: z.enum(['true', 'false']).default('true'),
   homeTitle: z.string().min(1).max(120),
-  homeTitleZh: z.string().max(120).default(''),
   homeKeywords: z.string().max(280).default(''),
-  homeKeywordsZh: z.string().max(280).default(''),
-  homeDescription: z.string().max(280).default(''),
-  homeDescriptionZh: z.string().max(280).default('')
+  homeDescription: z.string().max(280).default('')
 });
 
 export const saveSettings = validatedActionWithAdmin(
   settingsSchema,
-  async (data, _formData, admin) => {
+  async (data, formData, admin) => {
+    const enabled = await getEnabledLocales();
+    const defaultLocale = enabled.find((item) => item.isDefault)?.code ?? 'en';
+    const translationLocales = enabled
+      .map((item) => item.code)
+      .filter((code) => code !== defaultLocale);
+    const parsed = parseTranslationFormData(
+      formData,
+      SETTING_TRANSLATION_FIELDS,
+      translationLocales
+    );
+    if (parsed.error) {
+      return { error: parsed.error };
+    }
+
     const baseValues: Record<string, unknown> = {
       siteName: data.siteName.trim(),
       announcement: data.announcement.trim(),
@@ -317,13 +340,6 @@ export const saveSettings = validatedActionWithAdmin(
       homeTitle: data.homeTitle.trim(),
       homeKeywords: data.homeKeywords.trim(),
       homeDescription: data.homeDescription.trim()
-    };
-    const zhValues: Record<string, string> = {
-      siteName: data.siteNameZh.trim(),
-      announcement: data.announcementZh.trim(),
-      homeTitle: data.homeTitleZh.trim(),
-      homeKeywords: data.homeKeywordsZh.trim(),
-      homeDescription: data.homeDescriptionZh.trim()
     };
 
     await db.transaction(async (tx) => {
@@ -336,21 +352,26 @@ export const saveSettings = validatedActionWithAdmin(
             set: { value, updatedAt: new Date() }
           });
       }
-      for (const [key, value] of Object.entries(zhValues)) {
-        await writeTranslationValue({
-          entityType: 'setting',
-          entityId: key,
-          field: 'value',
-          locale: 'zh',
-          value,
-          updatedBy: admin.id,
-          executor: tx
-        });
+      for (const locale of parsed.locales) {
+        const localeValues = parsed.values[locale] ?? {};
+        for (const key of TRANSLATABLE_SETTING_KEYS) {
+          const raw = localeValues[key];
+          await writeTranslationValue({
+            entityType: 'setting',
+            entityId: key,
+            field: 'value',
+            locale,
+            value: typeof raw === 'string' ? raw : '',
+            updatedBy: admin.id,
+            executor: tx
+          });
+        }
       }
     });
 
     revalidatePath('/');
     revalidatePath('/admin/settings');
+    revalidatePath('/admin/translations');
     return { success: 'Settings saved.' };
   }
 );

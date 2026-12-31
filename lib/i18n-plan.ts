@@ -2,13 +2,19 @@ import 'server-only';
 import type { Plan } from '@/lib/db/schema';
 import type { Locale } from '@/lib/i18n';
 import {
+  loadTranslationRows,
   loadTranslations,
-  translateEntityValue,
-  type TranslationMap
+  translateEntityValue
 } from '@/lib/i18n-translations';
 
 export type LocalizedPlan = Omit<Plan, 'description' | 'features'> & {
   description: string | null;
+  features: string[];
+};
+
+export type PlanTranslationFields = {
+  name: string;
+  description: string;
   features: string[];
 };
 
@@ -72,30 +78,45 @@ export async function localizePlans(
   }));
 }
 
-/** Raw translations for a locale (no fallback), e.g. for admin forms. */
-export async function loadPlanTranslations(locale: Locale): Promise<TranslationMap> {
-  return loadTranslations({
+/**
+ * Raw (non-fallback) plan translations per plan + locale for admin editing.
+ * Key = `${planId}.${locale}`.
+ */
+export async function getPlanTranslationsByLocale(
+  locales: string[]
+): Promise<Record<string, PlanTranslationFields>> {
+  const map: Record<string, PlanTranslationFields> = {};
+  if (locales.length === 0) return map;
+  const rows = await loadTranslationRows({
     entityType: 'plan',
     fields: ['name', 'description', 'features'],
-    locales: [locale]
+    locales
   });
+  for (const row of rows) {
+    const key = `${row.entityId}.${row.locale}`;
+    const entry =
+      map[key] ?? (map[key] = { name: '', description: '', features: [] });
+    if (row.field === 'features') {
+      entry.features = asStringArray(row.value);
+    } else if (row.field === 'name' && typeof row.value === 'string') {
+      entry.name = row.value;
+    } else if (row.field === 'description' && typeof row.value === 'string') {
+      entry.description = row.value;
+    }
+  }
+  return map;
 }
 
-export function getPlanTranslationFields(
-  translations: TranslationMap,
-  planId: number
-): { nameZh: string | null; descriptionZh: string | null; featuresZh: string[] } {
-  const text = (field: string): string | null => {
-    const value = translations.get(`${planId}.${field}`);
-    return typeof value === 'string' && value.trim() ? value : null;
-  };
-  const featuresRaw = translations.get(`${planId}.features`);
-  const features = Array.isArray(featuresRaw)
-    ? featuresRaw.filter((item): item is string => typeof item === 'string')
-    : [];
-  return {
-    nameZh: text('name'),
-    descriptionZh: text('description'),
-    featuresZh: features
-  };
+export function getPlanTranslationFor(
+  translations: Record<string, PlanTranslationFields>,
+  planId: number,
+  locale: string
+): PlanTranslationFields {
+  return (
+    translations[`${planId}.${locale}`] ?? {
+      name: '',
+      description: '',
+      features: []
+    }
+  );
 }

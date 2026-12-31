@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useEffect } from 'react';
+import { useActionState, useEffect, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { AdminDialog } from '@/components/intelligence/admin-dialog';
@@ -9,6 +9,19 @@ import {
   sendTestEmailAction,
   updateEmailTemplateAction
 } from '@/app/(admin)/admin/email-actions';
+import {
+  CopySourceButton,
+  LocaleTabPanel,
+  LocaleTabs
+} from '@/components/i18n/locale-tabs';
+import {
+  computeTranslationStatus,
+  type TranslationStatus
+} from '@/lib/i18n-coverage';
+import {
+  renderTemplateText,
+  wrapEmailHtml
+} from '@/lib/email/templates';
 
 export type EmailTemplateFormData = {
   id: number;
@@ -17,9 +30,28 @@ export type EmailTemplateFormData = {
   description: string | null;
   subjectEn: string;
   bodyEn: string;
-  subjectZh: string;
-  bodyZh: string;
   enabled: boolean;
+  translations: Record<string, { subject: string; body: string }>;
+};
+
+const COPY_FIELDS = [
+  { source: 'subjectEn', field: 'subject' },
+  { source: 'bodyEn', field: 'body' }
+];
+
+const SAMPLE_VARIABLES: Record<string, string> = {
+  appName: 'API Intelligence',
+  userName: 'Test User',
+  userEmail: 'test@example.com',
+  inviterName: 'Admin',
+  teamName: 'Demo Team',
+  planName: 'Plus',
+  role: 'member',
+  inviteUrl: 'https://example.com/sign-up',
+  signInUrl: 'https://example.com/sign-in',
+  dashboardUrl: 'https://example.com/dashboard',
+  pricingUrl: 'https://example.com/pricing',
+  loginUrl: 'https://example.com/sign-in'
 };
 
 function SubmitButton({ label, pendingLabel }: { label: string; pendingLabel: string }) {
@@ -31,6 +63,28 @@ function SubmitButton({ label, pendingLabel }: { label: string; pendingLabel: st
   );
 }
 
+function BodyPreview({
+  bodyHtml,
+  locale
+}: {
+  bodyHtml: string;
+  locale: string;
+}) {
+  const doc = wrapEmailHtml(
+    renderTemplateText(bodyHtml, SAMPLE_VARIABLES),
+    SAMPLE_VARIABLES.appName,
+    locale
+  );
+  return (
+    <iframe
+      title={`preview-${locale}`}
+      sandbox=""
+      srcDoc={doc}
+      className="h-56 w-full rounded-md border border-gray-200 bg-white"
+    />
+  );
+}
+
 export function EmailTemplateEditForm({
   template,
   onSuccess
@@ -39,10 +93,33 @@ export function EmailTemplateEditForm({
   onSuccess: () => void;
 }) {
   const [state, formAction] = useActionState(updateEmailTemplateAction, {});
+  const { locales, defaultLocale } = useI18n();
+  const [active, setActive] = useState(defaultLocale);
+  const transLocales = locales.filter((item) => item.code !== defaultLocale);
+  const [bodies, setBodies] = useState<Record<string, string>>(() => {
+    const init: Record<string, string> = { [defaultLocale]: template.bodyEn };
+    for (const loc of transLocales) {
+      init[loc.code] = template.translations?.[loc.code]?.body ?? '';
+    }
+    return init;
+  });
 
   useEffect(() => {
     if (state.success) onSuccess();
   }, [state.success, onSuccess]);
+
+  const sourceValues: Record<string, unknown> = {
+    subject: template.subjectEn,
+    body: template.bodyEn
+  };
+  const statuses: Record<string, TranslationStatus> = {};
+  for (const loc of transLocales) {
+    const tr = template.translations?.[loc.code];
+    statuses[loc.code] = computeTranslationStatus(sourceValues, {
+      subject: tr?.subject ?? '',
+      body: tr?.body ?? ''
+    });
+  }
 
   return (
     <form action={formAction} className="space-y-4">
@@ -80,53 +157,104 @@ export function EmailTemplateEditForm({
         />
       </label>
 
-      <div className="rounded-md border border-gray-200 bg-gray-50 p-3 space-y-3">
-        <p className="text-xs font-semibold text-gray-700">English</p>
-        <label className="block text-xs">
-          <span className="mb-1 block font-medium text-gray-700">{t('adminEmails.subjectEn')}</span>
-          <input
-            name="subjectEn"
-            required
-            maxLength={255}
-            defaultValue={template.subjectEn}
-            className="w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-sm"
-          />
-        </label>
-        <label className="block text-xs">
-          <span className="mb-1 block font-medium text-gray-700">{t('adminEmails.bodyEn')}</span>
-          <textarea
-            name="bodyEn"
-            required
-            rows={5}
-            defaultValue={template.bodyEn}
-            className="w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 font-mono text-xs"
-          />
-        </label>
-      </div>
-
-      <div className="rounded-md border border-gray-200 bg-gray-50 p-3 space-y-3">
-        <p className="text-xs font-semibold text-gray-700">中文</p>
-        <label className="block text-xs">
-          <span className="mb-1 block font-medium text-gray-700">{t('adminEmails.subjectZh')}</span>
-          <input
-            name="subjectZh"
-            required
-            maxLength={255}
-            defaultValue={template.subjectZh}
-            className="w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-sm"
-          />
-        </label>
-        <label className="block text-xs">
-          <span className="mb-1 block font-medium text-gray-700">{t('adminEmails.bodyZh')}</span>
-          <textarea
-            name="bodyZh"
-            required
-            rows={5}
-            defaultValue={template.bodyZh}
-            className="w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 font-mono text-xs"
-          />
-        </label>
-      </div>
+      <LocaleTabs
+        locales={locales}
+        value={active}
+        onChange={setActive}
+        statuses={statuses}
+        sourceLocale={defaultLocale}
+      >
+        <LocaleTabPanel code={defaultLocale}>
+          <div className="space-y-3">
+            <label className="block text-xs">
+              <span className="mb-1 block font-medium text-gray-700">
+                {t('adminMail.subject')}
+              </span>
+              <input
+                name="subjectEn"
+                maxLength={255}
+                defaultValue={template.subjectEn}
+                className="w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-sm"
+              />
+            </label>
+            <label className="block text-xs">
+              <span className="mb-1 block font-medium text-gray-700">
+                {t('adminMail.body')}
+              </span>
+              <textarea
+                name="bodyEn"
+                rows={5}
+                defaultValue={template.bodyEn}
+                onInput={(e) =>
+                  setBodies((prev) => ({
+                    ...prev,
+                    [defaultLocale]: e.currentTarget.value
+                  }))
+                }
+                className="w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 font-mono text-xs"
+              />
+            </label>
+            <BodyPreview
+              bodyHtml={bodies[defaultLocale] ?? template.bodyEn}
+              locale={defaultLocale}
+            />
+          </div>
+        </LocaleTabPanel>
+        {transLocales.map((loc) => {
+          const tr = template.translations?.[loc.code];
+          const dir = loc.direction === 'rtl' ? 'rtl' : 'ltr';
+          return (
+            <LocaleTabPanel key={loc.code} code={loc.code}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-gray-500">
+                  {t('adminI18n.fallbackHint')}
+                </p>
+                <CopySourceButton targetLocale={loc.code} fields={COPY_FIELDS} />
+              </div>
+              <div className="space-y-3">
+                <label className="block text-xs">
+                  <span className="mb-1 block font-medium text-gray-700">
+                    {t('adminMail.subject')} · {loc.nativeLabel}
+                  </span>
+                  <input
+                    name={`tr.${loc.code}.subject`}
+                    maxLength={255}
+                    defaultValue={tr?.subject ?? ''}
+                    placeholder={t('adminI18n.fallbackHint')}
+                    lang={loc.code}
+                    dir={dir}
+                    className="w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-sm"
+                  />
+                </label>
+                <label className="block text-xs">
+                  <span className="mb-1 block font-medium text-gray-700">
+                    {t('adminMail.body')} · {loc.nativeLabel}
+                  </span>
+                  <textarea
+                    name={`tr.${loc.code}.body`}
+                    rows={5}
+                    defaultValue={tr?.body ?? ''}
+                    placeholder={t('adminI18n.fallbackHint')}
+                    lang={loc.code}
+                    dir={dir}
+                    onInput={(e) =>
+                      setBodies((prev) => ({
+                        ...prev,
+                        [loc.code]: e.currentTarget.value
+                      }))
+                    }
+                    className="w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 font-mono text-xs"
+                  />
+                </label>
+                <BodyPreview
+                  bodyHtml={bodies[loc.code] ?? tr?.body ?? ''}
+                  locale={loc.code}
+                />
+              </div>
+            </LocaleTabPanel>
+          );
+        })}
+      </LocaleTabs>
 
       {state.error && <p className="text-xs text-red-600">{state.error}</p>}
 

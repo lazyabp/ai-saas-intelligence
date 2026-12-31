@@ -1,8 +1,13 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { validatedActionWithAdmin, type ActionState } from '@/lib/auth/middleware';
-import { isEnabledLocale } from '@/lib/i18n-registry';
+import { getEnabledLocales, isEnabledLocale } from '@/lib/i18n-registry';
+import {
+  EMAIL_TEMPLATE_TRANSLATION_FIELDS,
+  parseTranslationFormData
+} from '@/lib/i18n-admin';
 import {
   appUrl,
   sendTemplateEmail,
@@ -15,8 +20,6 @@ const updateTemplateSchema = z.object({
   description: z.string().max(500).optional().default(''),
   subjectEn: z.string().min(1).max(255),
   bodyEn: z.string().min(1),
-  subjectZh: z.string().min(1).max(255),
-  bodyZh: z.string().min(1),
   enabled: z.preprocess(
     (value) => value === 'on' || value === 'true' || value === true,
     z.boolean()
@@ -28,17 +31,42 @@ export const updateEmailTemplateAction: (
   formData: FormData
 ) => Promise<ActionState> = validatedActionWithAdmin(
   updateTemplateSchema,
-  async (data) => {
+  async (data, formData, admin) => {
+    const enabledLocales = await getEnabledLocales();
+    const defaultLocale =
+      enabledLocales.find((item) => item.isDefault)?.code ?? 'en';
+    const translationLocales = enabledLocales
+      .map((item) => item.code)
+      .filter((code) => code !== defaultLocale);
+    const parsed = parseTranslationFormData(
+      formData,
+      EMAIL_TEMPLATE_TRANSLATION_FIELDS,
+      translationLocales
+    );
+    if (parsed.error) {
+      return { error: parsed.error };
+    }
+    const translations: Record<string, { subject: string; body: string }> = {};
+    for (const locale of parsed.locales) {
+      const values = parsed.values[locale] ?? {};
+      translations[locale] = {
+        subject: typeof values.subject === 'string' ? values.subject : '',
+        body: typeof values.body === 'string' ? values.body : ''
+      };
+    }
+
     const row = await updateEmailTemplate(data.id, {
       name: data.name,
       description: data.description || null,
       subjectEn: data.subjectEn,
       bodyEn: data.bodyEn,
-      subjectZh: data.subjectZh,
-      bodyZh: data.bodyZh,
-      enabled: data.enabled
+      enabled: data.enabled,
+      translations,
+      updatedBy: admin.id
     });
     if (!row) return { error: 'Template not found.' };
+    revalidatePath('/admin/emails');
+    revalidatePath('/admin/translations');
     return { success: 'Template saved.' };
   }
 );

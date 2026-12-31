@@ -13,7 +13,8 @@ import {
 
 type DbClient = typeof db;
 type DbTx = Parameters<Parameters<DbClient['transaction']>[0]>[0];
-type Executor = DbClient | DbTx;
+export type TranslationExecutor = DbClient | DbTx;
+type Executor = TranslationExecutor;
 
 /** 已按语言回退链解析的翻译表：key = `${entityId}.${field}` */
 export type TranslationMap = Map<string, unknown>;

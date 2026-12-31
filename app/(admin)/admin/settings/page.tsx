@@ -1,18 +1,24 @@
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { getAppSettings, getSettingsTranslations } from '@/lib/settings';
+import { getAppSettings, getSettingsTranslationsByLocale } from '@/lib/settings';
 import { getAdminStats } from '@/lib/db/queries';
 import { hasStripeKey } from '@/lib/payments/stripe';
+import { getEnabledLocales } from '@/lib/i18n-registry';
 import { SettingsForm } from './settings-form';
 import { Mail, CreditCard, Database, Server } from 'lucide-react';
 import { getServerT } from '@/lib/i18n-server';
 
 export default async function AdminSettingsPage() {
   const t = await getServerT();
-  const [current, zh] = await Promise.all([
+  const locales = await getEnabledLocales();
+  const defaultLocale = locales.find((item) => item.isDefault)?.code ?? 'en';
+  const translationLocales = locales
+    .map((item) => item.code)
+    .filter((code) => code !== defaultLocale);
+  const [current, translations] = await Promise.all([
     getAppSettings(),
-    getSettingsTranslations('zh')
+    getSettingsTranslationsByLocale(translationLocales)
   ]);
   const stats = await getAdminStats();
   const stripeOk = hasStripeKey();
@@ -44,19 +50,7 @@ export default async function AdminSettingsPage() {
           <CardTitle>{t('adminSettings.general')}</CardTitle>
         </CardHeader>
         <CardContent>
-          <SettingsForm
-            siteName={current.siteName}
-            siteNameZh={zh.siteName}
-            announcement={current.announcement}
-            announcementZh={zh.announcement}
-            signupEnabled={current.signupEnabled}
-            homeTitle={current.homeTitle}
-            homeTitleZh={zh.homeTitle}
-            homeKeywords={current.homeKeywords}
-            homeKeywordsZh={zh.homeKeywords}
-            homeDescription={current.homeDescription}
-            homeDescriptionZh={zh.homeDescription}
-          />
+          <SettingsForm source={current} translations={translations} />
         </CardContent>
       </Card>
 

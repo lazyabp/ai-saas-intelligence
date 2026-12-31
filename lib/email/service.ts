@@ -14,6 +14,7 @@ import type { Locale } from '@/lib/i18n';
 import { getTranslator } from '@/lib/i18n-dictionary';
 import { getFallbackChain, resolveLocale } from '@/lib/i18n-registry';
 import {
+  loadTranslationRows,
   loadTranslations,
   translateEntityValue,
   writeTranslationValue
@@ -140,6 +141,47 @@ export async function listEmailTemplatesWithTranslations(): Promise<
   }));
 }
 
+export type EmailTemplateAdminRow = EmailTemplate & {
+  /** Raw (non-fallback) translations per locale: subject/body. */
+  translations: Record<string, { subject: string; body: string }>;
+};
+
+/** Admin editor view: English source columns plus every locale's raw subject/body. */
+export async function listEmailTemplatesForAdmin(
+  locales: string[]
+): Promise<EmailTemplateAdminRow[]> {
+  const templates = await listEmailTemplates();
+  const translations: Record<number, Record<string, { subject: string; body: string }>> = {};
+  await Promise.all(templates.map(async (template) => {
+    translations[template.id] = {};
+    for (const locale of locales) {
+      translations[template.id][locale] = { subject: '', body: '' };
+    }
+  }));
+  if (templates.length > 0 && locales.length > 0) {
+    const rows = await loadTranslationRows({
+      entityType: 'email_template',
+      entityIds: templates.map((template) => template.id),
+      fields: ['subject', 'body'],
+      locales
+    });
+    for (const row of rows) {
+      const id = Number(row.entityId);
+      const bucket = translations[id]?.[row.locale];
+      if (!bucket) continue;
+      if (row.field === 'subject' && typeof row.value === 'string') {
+        bucket.subject = row.value;
+      } else if (row.field === 'body' && typeof row.value === 'string') {
+        bucket.body = row.value;
+      }
+    }
+  }
+  return templates.map((template) => ({
+    ...template,
+    translations: translations[template.id] ?? {}
+  }));
+}
+
 export async function getEmailTemplate(code: string): Promise<EmailTemplate | null> {
   const [row] = await db
     .select()
@@ -156,9 +198,10 @@ export async function updateEmailTemplate(
     description?: string | null;
     subjectEn: string;
     bodyEn: string;
-    subjectZh: string;
-    bodyZh: string;
     enabled: boolean;
+    /** Raw per-locale subject/body; empty values delete the translation row. */
+    translations?: Record<string, { subject?: string; body?: string }>;
+    updatedBy?: number | null;
   }
 ): Promise<EmailTemplate | null> {
   const row = await db.transaction(async (tx) => {
@@ -175,22 +218,30 @@ export async function updateEmailTemplate(
       .where(eq(emailTemplates.id, id))
       .returning();
     if (!updated) return null;
-    await writeTranslationValue({
-      entityType: 'email_template',
-      entityId: id,
-      field: 'subject',
-      locale: 'zh',
-      value: data.subjectZh,
-      executor: tx
-    });
-    await writeTranslationValue({
-      entityType: 'email_template',
-      entityId: id,
-      field: 'body',
-      locale: 'zh',
-      value: data.bodyZh,
-      executor: tx
-    });
+    for (const [locale, fields] of Object.entries(data.translations ?? {})) {
+      if (fields.subject !== undefined) {
+        await writeTranslationValue({
+          entityType: 'email_template',
+          entityId: id,
+          field: 'subject',
+          locale,
+          value: fields.subject,
+          updatedBy: data.updatedBy ?? null,
+          executor: tx
+        });
+      }
+      if (fields.body !== undefined) {
+        await writeTranslationValue({
+          entityType: 'email_template',
+          entityId: id,
+          field: 'body',
+          locale,
+          value: fields.body,
+          updatedBy: data.updatedBy ?? null,
+          executor: tx
+        });
+      }
+    }
     return updated;
   });
   return row ?? null;

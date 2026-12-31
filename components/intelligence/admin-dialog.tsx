@@ -47,7 +47,15 @@ export function AdminDialog({
     };
     window.addEventListener('keydown', onKeyDown);
     const focusTimer = window.setTimeout(() => {
-      panelRef.current?.querySelector<HTMLElement>('input, select, textarea, button')?.focus();
+      const candidates = panelRef.current?.querySelectorAll<HTMLElement>(
+        'input:not([type="hidden"]), select, textarea, button'
+      );
+      for (const el of candidates ?? []) {
+        if (el.offsetParent !== null) {
+          el.focus();
+          break;
+        }
+      }
     }, 0);
     return () => {
       document.body.style.overflow = previousOverflow;

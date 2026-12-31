@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Activity, Building2, CreditCard, Database, Layers, LayoutDashboard, Mail, Settings, Users, Box, Tag, Radar, ClipboardCheck, ScrollText } from 'lucide-react';
+import { Activity, Building2, CreditCard, Database, Layers, LayoutDashboard, Mail, Settings, Users, Box, Tag, Radar, ClipboardCheck, ScrollText, Languages, Globe } from 'lucide-react';
 import { useI18n } from '@/components/locale-provider';
 
 const navItems = [
@@ -14,6 +14,8 @@ const navItems = [
   { href: '/admin/settings', icon: Settings, labelKey: 'adminNav.settings' },
   { href: '/admin/emails', icon: Mail, labelKey: 'adminNav.emailTemplates' },
   { href: '/admin/email-logs', icon: ScrollText, labelKey: 'adminNav.emailLogs' },
+  { href: '/admin/translations', icon: Languages, labelKey: 'adminNav.translations' },
+  { href: '/admin/languages', icon: Globe, labelKey: 'adminNav.languages' },
   { href: '/admin/providers', icon: Database, labelKey: 'adminNav.providers' },
   { href: '/admin/models', icon: Box, labelKey: 'adminNav.models' },
   { href: '/admin/prices', icon: Tag, labelKey: 'adminNav.prices' },

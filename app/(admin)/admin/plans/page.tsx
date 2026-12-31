@@ -6,17 +6,23 @@ import {
 } from '@/components/ui/card';
 import { listPlansForAdmin } from '@/lib/db/queries';
 import {
-  getPlanTranslationFields,
-  loadPlanTranslations
+  getPlanTranslationFor,
+  getPlanTranslationsByLocale
 } from '@/lib/i18n-plan';
+import { getEnabledLocales } from '@/lib/i18n-registry';
 import { PlanRowActions } from '../row-actions';
-import { PlanForm } from './plan-form';
+import { PlanForm, type PlanFormValues } from './plan-form';
 import { getServerT } from '@/lib/i18n-server';
 
 export default async function AdminPlansPage() {
   const t = await getServerT();
-  const plans = await listPlansForAdmin();
-  const zhTranslations = await loadPlanTranslations('zh');
+  const locales = await getEnabledLocales();
+  const defaultLocale = locales.find((item) => item.isDefault)?.code ?? 'en';
+  const transLocales = locales.filter((item) => item.code !== defaultLocale);
+  const [plans, planTranslations] = await Promise.all([
+    listPlansForAdmin(),
+    getPlanTranslationsByLocale(transLocales.map((item) => item.code))
+  ]);
 
   return (
     <section className="space-y-6">
@@ -44,9 +50,18 @@ export default async function AdminPlansPage() {
             const features = Array.isArray(plan.features)
               ? (plan.features as string[])
               : [];
-            const { nameZh, descriptionZh, featuresZh } =
-              getPlanTranslationFields(zhTranslations, plan.id);
-            const shownFeatures = featuresZh.length > 0 ? featuresZh : features;
+            const translations: PlanFormValues['translations'] = {};
+            for (const loc of transLocales) {
+              translations[loc.code] = getPlanTranslationFor(
+                planTranslations,
+                plan.id,
+                loc.code
+              );
+            }
+            const shownFeatures =
+              translations[transLocales[0]?.code]?.features.length
+                ? translations[transLocales[0].code].features
+                : features;
 
             return (
               <Card key={plan.id} className={plan.active ? '' : 'opacity-60'}>
@@ -54,13 +69,29 @@ export default async function AdminPlansPage() {
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <CardTitle className="text-base">
-                        {nameZh || plan.name}{' '}
+                        {plan.name}{' '}
                         <span className="text-sm font-normal text-gray-500">
                           #{plan.sortOrder}
                         </span>
                       </CardTitle>
-                      {nameZh && (
-                        <p className="text-xs text-gray-400">EN: {plan.name}</p>
+                      {transLocales.length > 0 && (
+                        <ul className="mt-1 space-y-0.5 text-xs text-gray-500">
+                          {transLocales.map((loc) => {
+                            const translated = translations[loc.code];
+                            return (
+                              <li key={loc.code}>
+                                {loc.nativeLabel}:{' '}
+                                {translated?.name ? (
+                                  translated.name
+                                ) : (
+                                  <span className="text-gray-400">
+                                    {t('adminI18n.statusMissing')}
+                                  </span>
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ul>
                       )}
                       <p className="text-sm text-gray-600 mt-1">
                         ${(plan.amountCents / 100).toFixed(2)} / {plan.interval} ·{' '}
@@ -73,10 +104,8 @@ export default async function AdminPlansPage() {
                   </div>
                 </CardHeader>
                 <CardContent>
-                  {(descriptionZh || plan.description) && (
-                    <p className="text-sm text-gray-700 mb-2">
-                      {descriptionZh || plan.description}
-                    </p>
+                  {plan.description && (
+                    <p className="text-sm text-gray-700 mb-2">{plan.description}</p>
                   )}
                   {shownFeatures.length > 0 && (
                     <ul className="text-sm text-gray-600 list-disc pl-5 mb-3">
@@ -99,16 +128,14 @@ export default async function AdminPlansPage() {
                         plan={{
                           id: plan.id,
                           name: plan.name,
-                          nameZh,
                           description: plan.description,
-                          descriptionZh,
                           amountCents: plan.amountCents,
                           currency: plan.currency,
                           interval: plan.interval,
                           trialDays: plan.trialDays,
                           features,
-                          featuresZh,
-                          sortOrder: plan.sortOrder
+                          sortOrder: plan.sortOrder,
+                          translations
                         }}
                       />
                     </div>

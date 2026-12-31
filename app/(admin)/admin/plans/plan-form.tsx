@@ -1,28 +1,47 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { savePlan } from '../actions';
-import { t } from '@/components/locale-provider';
+import { t, useI18n } from '@/components/locale-provider';
+import {
+  CopySourceButton,
+  LocaleTabPanel,
+  LocaleTabs
+} from '@/components/i18n/locale-tabs';
+import {
+  computeTranslationStatus,
+  type TranslationStatus
+} from '@/lib/i18n-coverage';
 
 type ActionState = { error?: string; success?: string };
+
+export type PlanFormTranslation = {
+  name: string;
+  description: string;
+  features: string[];
+};
 
 export type PlanFormValues = {
   id: number;
   name: string;
-  nameZh: string | null;
   description: string | null;
-  descriptionZh: string | null;
   amountCents: number;
   currency: string;
   interval: string;
   trialDays: number;
   features: string[];
-  featuresZh: string[];
   sortOrder: number;
+  translations: Record<string, PlanFormTranslation>;
 };
+
+const COPY_FIELDS = [
+  { source: 'name', field: 'name' },
+  { source: 'description', field: 'description' },
+  { source: 'features', field: 'features' }
+];
 
 export function PlanForm({
   plan,
@@ -36,55 +55,30 @@ export function PlanForm({
     {}
   );
   const key = plan?.id ?? 'new';
+  const { locales, defaultLocale } = useI18n();
+  const [active, setActive] = useState(defaultLocale);
+  const transLocales = locales.filter((item) => item.code !== defaultLocale);
+
+  const sourceValues: Record<string, unknown> = {
+    name: plan?.name ?? '',
+    description: plan?.description ?? '',
+    features: plan?.features ?? []
+  };
+  const statuses: Record<string, TranslationStatus> = {};
+  for (const loc of transLocales) {
+    const tr = plan?.translations?.[loc.code];
+    statuses[loc.code] = computeTranslationStatus(sourceValues, {
+      name: tr?.name ?? '',
+      description: tr?.description ?? '',
+      features: tr?.features ?? []
+    });
+  }
 
   return (
     <form action={action} className="space-y-4">
       {plan ? <input type="hidden" name="id" value={plan.id} /> : null}
 
       <div className="grid sm:grid-cols-2 gap-4">
-        <div>
-          <Label htmlFor={`name-${key}`}>{t('adminPlans.planName')} (EN)</Label>
-          <Input
-            id={`name-${key}`}
-            name="name"
-            defaultValue={plan?.name}
-            placeholder="Pro"
-            required
-          />
-        </div>
-        <div>
-          <Label htmlFor={`nameZh-${key}`}>
-            {t('adminPlans.planName')} ({t('adminSettings.chinese')})
-          </Label>
-          <Input
-            id={`nameZh-${key}`}
-            name="nameZh"
-            defaultValue={plan?.nameZh ?? ''}
-            placeholder={t('adminPlans.zhFallbackHint')}
-          />
-        </div>
-        <div>
-          <Label htmlFor={`description-${key}`}>
-            {t('adminPlans.planDescription')} (EN)
-          </Label>
-          <Input
-            id={`description-${key}`}
-            name="description"
-            defaultValue={plan?.description ?? ''}
-            placeholder="For growing teams"
-          />
-        </div>
-        <div>
-          <Label htmlFor={`descriptionZh-${key}`}>
-            {t('adminPlans.planDescription')} ({t('adminSettings.chinese')})
-          </Label>
-          <Input
-            id={`descriptionZh-${key}`}
-            name="descriptionZh"
-            defaultValue={plan?.descriptionZh ?? ''}
-            placeholder={t('adminPlans.zhFallbackHint')}
-          />
-        </div>
         <div>
           <Label htmlFor={`amount-${key}`}>{t('adminPlans.planAmountCents')}</Label>
           <Input
@@ -144,34 +138,108 @@ export function PlanForm({
         </div>
       </div>
 
-      <div className="grid sm:grid-cols-2 gap-4">
-        <div>
-          <Label htmlFor={`features-${key}`}>
-            {t('adminPlans.planFeatures')} (EN)
-          </Label>
-          <textarea
-            id={`features-${key}`}
-            name="features"
-            rows={4}
-            defaultValue={(plan?.features ?? []).join('\n')}
-            className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm"
-            placeholder={'Unlimited usage\nEmail support'}
-          />
-        </div>
-        <div>
-          <Label htmlFor={`featuresZh-${key}`}>
-            {t('adminPlans.planFeatures')} ({t('adminSettings.chinese')})
-          </Label>
-          <textarea
-            id={`featuresZh-${key}`}
-            name="featuresZh"
-            rows={4}
-            defaultValue={(plan?.featuresZh ?? []).join('\n')}
-            className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm"
-            placeholder={t('adminPlans.zhFallbackHint')}
-          />
-        </div>
-      </div>
+      <LocaleTabs
+        locales={locales}
+        value={active}
+        onChange={setActive}
+        statuses={statuses}
+        sourceLocale={defaultLocale}
+      >
+        <LocaleTabPanel code={defaultLocale}>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor={`name-${key}`}>{t('adminPlans.planName')}</Label>
+              <Input
+                id={`name-${key}`}
+                name="name"
+                defaultValue={plan?.name}
+                placeholder="Pro"
+              />
+            </div>
+            <div>
+              <Label htmlFor={`description-${key}`}>
+                {t('adminPlans.planDescription')}
+              </Label>
+              <Input
+                id={`description-${key}`}
+                name="description"
+                defaultValue={plan?.description ?? ''}
+                placeholder="For growing teams"
+              />
+            </div>
+            <div>
+              <Label htmlFor={`features-${key}`}>
+                {t('adminPlans.planFeatures')}
+              </Label>
+              <textarea
+                id={`features-${key}`}
+                name="features"
+                rows={4}
+                defaultValue={(plan?.features ?? []).join('\n')}
+                className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm"
+                placeholder={'Unlimited usage\nEmail support'}
+              />
+            </div>
+          </div>
+        </LocaleTabPanel>
+        {transLocales.map((loc) => {
+          const tr = plan?.translations?.[loc.code];
+          const dir = loc.direction === 'rtl' ? 'rtl' : 'ltr';
+          return (
+            <LocaleTabPanel key={loc.code} code={loc.code}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-gray-500">
+                  {t('adminI18n.fallbackHint')}
+                </p>
+                <CopySourceButton targetLocale={loc.code} fields={COPY_FIELDS} />
+              </div>
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor={`name-${loc.code}-${key}`}>
+                    {t('adminPlans.planName')} · {loc.nativeLabel}
+                  </Label>
+                  <Input
+                    id={`name-${loc.code}-${key}`}
+                    name={`tr.${loc.code}.name`}
+                    defaultValue={tr?.name ?? ''}
+                    placeholder={t('adminI18n.fallbackHint')}
+                    lang={loc.code}
+                    dir={dir}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor={`description-${loc.code}-${key}`}>
+                    {t('adminPlans.planDescription')} · {loc.nativeLabel}
+                  </Label>
+                  <Input
+                    id={`description-${loc.code}-${key}`}
+                    name={`tr.${loc.code}.description`}
+                    defaultValue={tr?.description ?? ''}
+                    placeholder={t('adminI18n.fallbackHint')}
+                    lang={loc.code}
+                    dir={dir}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor={`features-${loc.code}-${key}`}>
+                    {t('adminPlans.planFeatures')} · {loc.nativeLabel}
+                  </Label>
+                  <textarea
+                    id={`features-${loc.code}-${key}`}
+                    name={`tr.${loc.code}.features`}
+                    rows={4}
+                    defaultValue={(tr?.features ?? []).join('\n')}
+                    placeholder={t('adminI18n.fallbackHint')}
+                    lang={loc.code}
+                    dir={dir}
+                    className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+            </LocaleTabPanel>
+          );
+        })}
+      </LocaleTabs>
 
       {plan && (
         <p className="text-xs text-gray-500 leading-relaxed bg-gray-50 rounded p-3 border border-gray-100">
