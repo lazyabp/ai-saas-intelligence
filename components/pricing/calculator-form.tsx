@@ -55,12 +55,16 @@ function issueDetail(t: Translate, issue: CalculationIssue) {
 }
 
 export function CalculatorForm({
-  models
+  models,
+  defaultModelSlug
 }: {
   models: { slug: string; label: string; verifiedAt: string | null }[];
+  defaultModelSlug?: string;
 }) {
   const { t, localizedHref } = useI18n();
-  const [selectedSlug, setSelectedSlug] = useState('');
+  const [selectedSlug, setSelectedSlug] = useState(
+    defaultModelSlug && models.some((m) => m.slug === defaultModelSlug) ? defaultModelSlug : ''
+  );
   const [priceRows, setPriceRows] = useState<CurrentPriceRow[]>([]);
   const [priceLoading, setPriceLoading] = useState(false);
   const [priceError, setPriceError] = useState<string | null>(null);

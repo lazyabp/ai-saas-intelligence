@@ -19,9 +19,10 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function CalculatorPage() {
+export default async function CalculatorPage({ searchParams }: { searchParams: Promise<{ model?: string }> }) {
   const t = await getServerT();
   const locale = await getServerLocale();
+  const { model: defaultModelSlug } = await searchParams;
   const modelsPage = await listModels(modelQuerySchema.parse({ pageSize: 50 }), {
     publicOnly: true
   });
@@ -43,7 +44,7 @@ export default async function CalculatorPage() {
       {models.length === 0 ? (
         <div className="panel"><div className="empty-state"><Calculator size={22} /><strong>{t('pricingIntel.noModels')}</strong></div></div>
       ) : (
-        <CalculatorForm models={models} />
+        <CalculatorForm models={models} defaultModelSlug={defaultModelSlug} />
       )}
       <div className="trust-strip">
         <div className="trust-icon"><Calculator size={20} /></div>

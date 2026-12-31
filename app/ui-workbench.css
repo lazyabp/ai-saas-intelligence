@@ -403,6 +403,17 @@
 .ui-workbench .conditions-grid span { color:#929eac;font-size:12px }
 .ui-workbench .conditions-grid b { font-size:12px;font-weight:550;text-align:right }
 .ui-workbench .detail-side { display:flex;flex-direction:column;gap:10px }
+.ui-workbench .side-panel { padding:14px }
+.ui-workbench .side-panel-head { display:flex;align-items:flex-start;gap:9px;padding-bottom:12px;border-bottom:1px solid var(--line) }
+.ui-workbench .side-panel-icon { width:28px;height:28px;border-radius:6px;background:#edf6f3;color:#4b9788;display:grid;place-items:center;flex:none }
+.ui-workbench.dark .side-panel-icon { background:#22352f;color:#63cbbb }
+.ui-workbench .side-panel-head b { display:block;font-size:13px;font-weight:600;line-height:1.4 }
+.ui-workbench .side-panel-head p { margin:4px 0 0;font-size:12px;line-height:1.65;color:var(--muted-text) }
+.ui-workbench .side-specs { margin:0 }
+.ui-workbench .side-specs>div { display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--line) }
+.ui-workbench .side-specs dt { font-size:12px;color:var(--muted-text);white-space:nowrap }
+.ui-workbench .side-specs dd { margin:0;font-size:12px;font-weight:600;text-align:right;max-width:125px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap }
+.ui-workbench .side-calc-btn { width:100%;margin-top:12px;height:34px;font-size:13px }
 .ui-workbench .model-about, .ui-workbench .mini-calc { padding:14px }
 .ui-workbench .model-about h3, .ui-workbench .mini-calc h3 { font-size:16px;margin:8px 0 5px }
 .ui-workbench .model-about>p { font-size:13px;color:var(--muted-text);line-height:1.7;margin:0 }
@@ -572,7 +583,7 @@
 .ui-workbench .detail-summary>div:nth-child(-n+2) { border-bottom:1px solid var(--line) }
 .ui-workbench .detail-summary>div { padding:9px }
 .ui-workbench .detail-grid { grid-template-columns:1fr }
-.ui-workbench .detail-side { display:grid;grid-template-columns:1fr 1fr;align-items:start }
+.ui-workbench .detail-side { display:grid;grid-template-columns:1fr;align-items:start }
 .ui-workbench .verification-card { grid-column:1/-1 }
 .ui-workbench .rate-row { grid-template-columns:1fr .9fr 1fr;gap:6px;font-size:12px }
 .ui-workbench .rate-row .price { font-size:13px }

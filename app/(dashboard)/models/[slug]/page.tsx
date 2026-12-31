@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { ExternalLink, ShieldCheck } from 'lucide-react';
+import { ArrowRight, ExternalLink, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getServerLocale, getServerT } from '@/lib/i18n-server';
@@ -89,11 +89,20 @@ export default async function ModelDetailPage({ params }: Ctx) {
         </div>
         <div className="detail-side">
           <div className="panel side-panel">
-            <div className="side-panel-head"><ShieldCheck size={16} /><b>{t('workbench.dataNote')}</b></div>
-            <p>{t('publicHome.priceTableNote')}</p>
-            <div className="rate-row"><span>{t('intelligence.inputModalities')}</span><b>{(model.inputModalities as string[]).join(', ') || '—'}</b></div>
-            <div className="rate-row"><span>{t('intelligence.outputModalities')}</span><b>{(model.outputModalities as string[]).join(', ') || '—'}</b></div>
-            <Link className="text-link" href={lp('/calculator')}>{t('pricingIntel.calculate')} →</Link>
+            <div className="side-panel-head">
+              <span className="side-panel-icon"><ShieldCheck size={15} /></span>
+              <div>
+                <b>{t('workbench.dataNote')}</b>
+                <p>{t('publicHome.priceTableNote')}</p>
+              </div>
+            </div>
+            <dl className="side-specs">
+              <div><dt>{t('intelligence.inputModalities')}</dt><dd>{(model.inputModalities as string[]).join(', ') || '—'}</dd></div>
+              <div><dt>{t('intelligence.outputModalities')}</dt><dd>{(model.outputModalities as string[]).join(', ') || '—'}</dd></div>
+            </dl>
+            <Link className="btn-secondary side-calc-btn" href={`${lp('/calculator')}?model=${encodeURIComponent(model.slug)}`}>
+              {t('pricingIntel.calculate')} <ArrowRight size={14} />
+            </Link>
           </div>
         </div>
       </div>
