@@ -146,12 +146,10 @@ function Header() {
 export default function Layout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? '/';
   const normalized = pathname.replace(/^\/zh(?=\/|$)/, '') || '/';
-  // Member center (/dashboard/**) and billing (/pricing) keep the original layout.
+  // Member center (/dashboard/**) keeps the original layout.
   const legacy =
     normalized === '/dashboard' ||
-    normalized.startsWith('/dashboard/') ||
-    normalized === '/pricing' ||
-    normalized.startsWith('/pricing/');
+    normalized.startsWith('/dashboard/');
 
   if (!legacy) {
     return <PublicShell>{children}</PublicShell>;

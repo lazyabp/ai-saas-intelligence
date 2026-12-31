@@ -9,6 +9,7 @@ import {
   ArrowRight,
   Bell,
   Calculator,
+  CreditCard,
   Gauge,
   Layers3,
   LogOut,
@@ -35,6 +36,7 @@ const NAV = [
   { href: '/providers', icon: Layers3, key: 'providers' },
   { href: '/models', icon: Table2, key: 'models' },
   { href: '/calculator', icon: Calculator, key: 'calculator' },
+  { href: '/pricing', icon: CreditCard, key: 'pricing' },
   { href: '/changes', icon: Activity, key: 'changes' }
 ] as const;
 
@@ -84,7 +86,7 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
             <span>API <b>Intelligence</b></span>
           </Link>
           <nav className="top-nav" aria-label="Primary navigation">
-            {NAV.slice(0, 5).map((item) => (
+            {NAV.map((item) => (
               <Link key={item.href} href={localizedHref(item.href)}>
                 {t(`workbench.${item.key}`)}
               </Link>

@@ -1,83 +1,91 @@
+import type { Metadata } from 'next';
 import { checkoutAction } from '@/lib/payments/actions';
-import { Check } from 'lucide-react';
+import { Check, CreditCard, ShieldCheck } from 'lucide-react';
 import { getActivePlans } from '@/lib/db/queries';
 import { SubmitButton } from './submit-button';
-import { getServerT } from '@/lib/i18n-server';
+import { getServerLocale, getServerT } from '@/lib/i18n-server';
+import { CountPill, PageTitle } from '@/components/ui-workbench/primitives';
 
 // Plans live in the database now; the admin panel revalidates this route.
 export const revalidate = 3600;
 
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getServerT();
+  return { title: t('pricing.title'), description: t('pricing.subtitle') };
+}
+
 export default async function PricingPage() {
   const t = await getServerT();
+  const locale = await getServerLocale();
   const plans = await getActivePlans();
-
-  if (plans.length === 0) {
-    return (
-      <main className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-24 text-center">
-        <h1 className="text-2xl font-medium text-gray-900 mb-2">
-          {t('pricing.noPlans')}
-        </h1>
-        <p className="text-gray-600">
-          {t('pricing.noPlansAdmin')}
-        </p>
-      </main>
-    );
-  }
+  const formatMoney = (cents: number, currency: string) =>
+    new Intl.NumberFormat(locale === 'zh' ? 'zh-CN' : 'en-US', {
+      style: 'currency',
+      currency: currency.toUpperCase(),
+      maximumFractionDigits: 2
+    }).format(cents / 100);
+  const intervalLabels: Record<string, string> = locale === 'zh'
+    ? { month: '月', year: '年', week: '周', day: '天' }
+    : { month: 'month', year: 'year', week: 'week', day: 'day' };
 
   return (
-    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-      <div className="grid md:grid-cols-2 gap-8 max-w-xl mx-auto">
-        {plans.map((plan) => {
-          const features = Array.isArray(plan.features)
-            ? (plan.features as string[])
-            : [];
+    <>
+      <PageTitle
+        eyebrow={t('workbench.pricing')}
+        title={t('pricing.title')}
+        description={t('pricing.subtitle')}
+        action={<CountPill icon={CreditCard}>{plans.length}</CountPill>}
+        locale={locale}
+      />
 
-          return (
-            <div key={plan.id} className="pt-6">
-              <h2 className="text-2xl font-medium text-gray-900 mb-2">
-                {plan.name}
-              </h2>
-              <p className="text-sm text-gray-600 mb-4">
-                {t('pricing.withTrial').replace('{days}', String(plan.trialDays))}
-              </p>
-              <p className="text-4xl font-medium text-gray-900 mb-6">
-                {(plan.amountCents / 100).toLocaleString(undefined, {
-                  style: 'currency',
-                  currency: plan.currency.toUpperCase()
-                })}{' '}
-                <span className="text-xl font-normal text-gray-600">
-                  {t('pricing.perUser').replace('{interval}', plan.interval)}
-                </span>
-              </p>
-              {plan.description && (
-                <p className="text-sm text-gray-600 mb-4">{plan.description}</p>
-              )}
-              <ul className="space-y-4 mb-8">
-                {features.map((feature) => (
-                  <li key={feature} className="flex items-start">
-                    <Check className="h-5 w-5 text-orange-500 mr-2 mt-0.5 flex-shrink-0" />
-                    <span className="text-gray-700">{feature}</span>
-                  </li>
-                ))}
-              </ul>
-              {plan.stripePriceId ? (
-                <form action={checkoutAction}>
-                  <input
-                    type="hidden"
-                    name="priceId"
-                    value={plan.stripePriceId}
-                  />
-                  <SubmitButton />
-                </form>
-              ) : (
-                <p className="text-sm text-gray-500">
-                  {t('pricing.noStripePrice')}
-                </p>
-              )}
-            </div>
-          );
-        })}
+      {plans.length === 0 ? (
+        <div className="panel empty-state">
+          <CreditCard size={22} />
+          <strong>{t('pricing.noPlans')}</strong>
+          <span>{t('pricing.noPlansAdmin')}</span>
+        </div>
+      ) : (
+        <div className="plan-grid">
+          {plans.map((plan, index) => {
+            const features = Array.isArray(plan.features) ? (plan.features as string[]) : [];
+            const highlight = index === 1;
+            return (
+              <div key={plan.id} className={`plan-card${highlight ? ' is-highlight' : ''}`}>
+                <div className="plan-head">
+                  <span className="plan-name">{plan.name}</span>
+                  {highlight && <span className="plan-badge">{t('pricing.mostPopular')}</span>}
+                </div>
+                {plan.description && <p className="plan-desc">{plan.description}</p>}
+                <div className="plan-price">
+                  <strong>{formatMoney(plan.amountCents, plan.currency)}</strong>
+                  <span>{t('pricing.perUser').replace('{interval}', intervalLabels[plan.interval] ?? plan.interval)}</span>
+                </div>
+                {plan.trialDays > 0 && (
+                  <p className="plan-trial">{t('pricing.withTrial').replace('{days}', String(plan.trialDays))}</p>
+                )}
+                <ul className="plan-features">
+                  {features.map((feature) => (
+                    <li key={feature}><Check size={15} /><span>{feature}</span></li>
+                  ))}
+                </ul>
+                {plan.stripePriceId ? (
+                  <form action={checkoutAction}>
+                    <input type="hidden" name="priceId" value={plan.stripePriceId} />
+                    <SubmitButton />
+                  </form>
+                ) : (
+                  <p className="plan-desc">{t('pricing.noStripePrice')}</p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="panel plan-note">
+        <ShieldCheck size={15} />
+        <span>{t('workbench.planNote')}</span>
       </div>
-    </main>
+    </>
   );
 }

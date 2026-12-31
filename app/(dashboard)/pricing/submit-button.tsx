@@ -1,6 +1,5 @@
 'use client';
 
-import { Button } from '@/components/ui/button';
 import { ArrowRight, Loader2 } from 'lucide-react';
 import { useFormStatus } from 'react-dom';
 import { useI18n } from '@/components/locale-provider';
@@ -10,23 +9,18 @@ export function SubmitButton() {
   const { t } = useI18n();
 
   return (
-    <Button
-      type="submit"
-      disabled={pending}
-      variant="outline"
-      className="w-full rounded-full"
-    >
+    <button type="submit" disabled={pending} className="btn-primary">
       {pending ? (
         <>
-          <Loader2 className="animate-spin mr-2 h-4 w-4" />
+          <Loader2 size={15} className="animate-spin" />
           {t('shared.loading')}
         </>
       ) : (
         <>
           {t('pricing.getStarted')}
-          <ArrowRight className="ml-2 h-4 w-4" />
+          <ArrowRight size={14} />
         </>
       )}
-    </Button>
+    </button>
   );
 }
