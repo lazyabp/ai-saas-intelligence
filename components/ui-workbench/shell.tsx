@@ -11,6 +11,7 @@ import {
   Calculator,
   CreditCard,
   Gauge,
+  GitCompareArrows,
   Layers3,
   LogOut,
   Menu,
@@ -29,7 +30,7 @@ import { signOut } from '@/app/(login)/actions';
 import type { PublicUser } from '@/lib/db/schema';
 import type { LocalizedSettings } from '@/lib/settings';
 import { stripLocalePrefix } from '@/lib/i18n';
-import { CompareOverlay, CompareProvider } from './compare';
+import { CompareProvider, CompareTray } from './compare';
 
 const fetcher = (url: string) => fetch(url).then((res) => res.json());
 
@@ -37,6 +38,7 @@ const NAV = [
   { href: '/', icon: Gauge, key: 'overview' },
   { href: '/providers', icon: Layers3, key: 'providers' },
   { href: '/models', icon: Table2, key: 'models' },
+  { href: '/compare', icon: GitCompareArrows, key: 'compare' },
   { href: '/calculator', icon: Calculator, key: 'calculator' },
   { href: '/pricing', icon: CreditCard, key: 'pricing' },
   { href: '/changes', icon: Activity, key: 'changes' }
@@ -57,6 +59,7 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
   const { t, localizedHref, locale } = useI18n();
   const pathname = usePathname() ?? '/';
   const active = normalizePath(pathname);
+  const hideSidebar = active === '/compare';
   const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -167,7 +170,8 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
           )}
         </header>
 
-        <div className="workspace">
+        <div className={`workspace${hideSidebar ? ' no-sidebar' : ''}`}>
+          {!hideSidebar && (
           <aside className="sidebar" aria-label="Sidebar navigation">
             <div className="side-label">{t('workbench.workspace')}</div>
             <div className="side-links">
@@ -205,6 +209,7 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
           </aside>
+          )}
           <main className="main-area">{children}</main>
         </div>
 
@@ -217,7 +222,7 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
           </div>
         </footer>
       </div>
-      <CompareOverlay />
+      <CompareTray />
     </div>
     </CompareProvider>
   );

@@ -2,9 +2,8 @@ import type { Metadata } from 'next';
 import { getServerLocale, getServerT } from '@/lib/i18n-server';
 import { localizedPath } from '@/lib/i18n';
 import { buildLocalizedAlternates } from '@/lib/i18n-seo';
-import { listModels } from '@/lib/intelligence/queries';
-import { modelQuerySchema } from '@/lib/intelligence/validation';
-import { CountPill, Note, PageTitle } from '@/components/ui-workbench/primitives';
+import { ComparePageView } from '@/components/ui-workbench/compare';
+import { Note, PageTitle } from '@/components/ui-workbench/primitives';
 import { GitCompareArrows } from 'lucide-react';
 import Link from 'next/link';
 
@@ -22,9 +21,6 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ComparePage() {
   const t = await getServerT();
   const locale = await getServerLocale();
-  const modelsPage = await listModels(modelQuerySchema.parse({ pageSize: 50 }), {
-    publicOnly: true
-  });
 
   return (
     <>
@@ -33,15 +29,8 @@ export default async function ComparePage() {
         eyebrow={t('workbench.compare')}
         title={t('pricingIntel.compareTitle')}
         description={t('pricingIntel.compareSubtitle')}
-        action={<CountPill icon={GitCompareArrows}>{modelsPage.total}</CountPill>}
       />
-      <div className="panel">
-        <div className="empty-state">
-          <GitCompareArrows size={22} />
-          <strong>{t('workbench.compareHint')}</strong>
-          <Link href={localizedPath('/models', locale)} className="btn-primary">{t('workbench.browseAllModels')} →</Link>
-        </div>
-      </div>
+      <ComparePageView />
       <div className="trust-strip">
         <div className="trust-icon"><GitCompareArrows size={20} /></div>
         <div><b>{t('workbench.trustTitle')}</b><p>{t('workbench.trustBody')}</p></div>
