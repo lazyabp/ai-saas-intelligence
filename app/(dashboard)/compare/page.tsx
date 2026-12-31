@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getServerLocale, getServerT } from '@/lib/i18n-server';
 import { localizedPath } from '@/lib/i18n';
+import { buildLocalizedAlternates } from '@/lib/i18n-seo';
 import { listModels } from '@/lib/intelligence/queries';
 import { modelQuerySchema } from '@/lib/intelligence/validation';
 import { CountPill, Note, PageTitle } from '@/components/ui-workbench/primitives';
@@ -14,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: t('pricingIntel.compareTitle'),
     description: t('pricingIntel.compareSubtitle'),
     metadataBase: new URL(baseUrl),
-    alternates: { canonical: '/compare' }
+    alternates: await buildLocalizedAlternates('/compare')
   };
 }
 

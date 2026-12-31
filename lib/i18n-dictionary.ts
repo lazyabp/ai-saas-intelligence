@@ -12,16 +12,39 @@ import {
 import { getFallbackChain } from './i18n-registry';
 
 // 界面静态字典：以文件为版本化基线（可交给翻译工具批量翻译）。
-// 新增语言：在 lib/locales/<code>.json 增加文件，并在此登记 loader/import。
+// en/zh 静态登记；其它语言直接读取 lib/locales/<code>.json，新增语言字典无需改代码。
 const DICTIONARIES: Record<string, MessageTree> = {
   en: en as unknown as MessageTree,
   zh: zh as unknown as MessageTree
 };
 
+const LOCALE_FILE_PATTERN = /^[a-zA-Z0-9-]+$/;
+const fileCache = new Map<string, { mtimeMs: number; data: MessageTree }>();
+
 export type Translator = (key: string, fallback?: string) => string;
 
+function loadDictionaryFromDisk(code: string): MessageTree | null {
+  if (!LOCALE_FILE_PATTERN.test(code)) return null;
+  try {
+    const file = path.join(process.cwd(), 'lib', 'locales', `${code}.json`);
+    const stat = fs.statSync(file);
+    const cached = fileCache.get(code);
+    if (cached && cached.mtimeMs === stat.mtimeMs) return cached.data;
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return null;
+    }
+    const data = parsed as MessageTree;
+    fileCache.set(code, { mtimeMs: stat.mtimeMs, data });
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+/** Resolve a locale dictionary: built-in import first, then lib/locales/<code>.json on disk. */
 export function getDictionary(code: string): MessageTree | null {
-  return DICTIONARIES[code] ?? null;
+  return DICTIONARIES[code] ?? loadDictionaryFromDisk(code);
 }
 
 /** Merge the locale's messages with its fallback chain so missing keys fall back to default language. */
@@ -30,7 +53,7 @@ export async function getMessagesForLocale(locale: Locale): Promise<MessageTree>
   let merged: MessageTree = {};
   // chain is [locale, fallback, default]; apply from lowest priority to highest
   for (const code of [...chain].reverse()) {
-    const dict = DICTIONARIES[code];
+    const dict = getDictionary(code);
     if (dict) merged = deepMergeMessages(merged, dict);
   }
   return merged;
@@ -70,19 +93,8 @@ export function getUiDictionaryCoverage(code: string): {
   total: number;
 } {
   const keys = flattenKeyList(en as unknown as MessageTree);
-  let dict: MessageTree | null = DICTIONARIES[code] ?? null;
-  if (!dict && /^[a-zA-Z0-9-]+$/.test(code)) {
-    try {
-      const file = path.join(process.cwd(), 'lib', 'locales', `${code}.json`);
-      if (fs.existsSync(file)) {
-        dict = JSON.parse(fs.readFileSync(file, 'utf8')) as MessageTree;
-      }
-    } catch {
-      dict = null;
-    }
-  }
-  if (!dict) return { translated: 0, total: keys.length };
-  const tree = dict;
+  const tree = getDictionary(code);
+  if (!tree) return { translated: 0, total: keys.length };
   return {
     translated: keys.filter((key) => hasMessage(tree, key)).length,
     total: keys.length

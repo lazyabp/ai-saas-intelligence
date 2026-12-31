@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getServerLocale, getServerT } from '@/lib/i18n-server';
 import { localizedPath } from '@/lib/i18n';
+import { buildLocalizedAlternates } from '@/lib/i18n-seo';
 import { count, eq } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
 import { aiModels, aiSuppliers } from '@/lib/db/intelligence-schema';
@@ -18,7 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: t('intelligence.publicProvidersTitle'),
     description: t('intelligence.publicProvidersSubtitle'),
     metadataBase: new URL(baseUrl),
-    alternates: { canonical: '/providers' }
+    alternates: await buildLocalizedAlternates('/providers')
   };
 }
 

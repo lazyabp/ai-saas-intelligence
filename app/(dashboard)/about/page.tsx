@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Activity, ArrowRight, BookOpen, Calculator, GitCompareArrows, Layers3, Table2 } from 'lucide-react';
 import { getServerLocale, getServerT } from '@/lib/i18n-server';
 import { localizedPath } from '@/lib/i18n';
+import { buildLocalizedAlternates } from '@/lib/i18n-seo';
 import { InfoHero, MethodList, PageTitle, TrustStrip } from '@/components/ui-workbench/primitives';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -12,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: t('publicNav.about'),
     description: t('publicAbout.subtitle'),
     metadataBase: new URL(baseUrl),
-    alternates: { canonical: '/about' }
+    alternates: await buildLocalizedAlternates('/about')
   };
 }
 

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { getServerLocale, getServerT } from '@/lib/i18n-server';
+import { buildLocalizedAlternates } from '@/lib/i18n-seo';
 import { InfoHero, MethodList, PageTitle, TrustStrip } from '@/components/ui-workbench/primitives';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -9,7 +10,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: t('publicNav.methodology'),
     description: t('publicMethodology.subtitle'),
     metadataBase: new URL(baseUrl),
-    alternates: { canonical: '/methodology' }
+    alternates: await buildLocalizedAlternates('/methodology')
   };
 }
 

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getServerLocale, getServerT } from '@/lib/i18n-server';
 import { localizedPath } from '@/lib/i18n';
+import { buildLocalizedAlternates } from '@/lib/i18n-seo';
 import { getSupplierBySlug } from '@/lib/intelligence/queries';
 import { getPublicPriceRows } from '@/lib/pricing/queries';
 import { ExternalLink, Layers3, ShieldCheck } from 'lucide-react';
@@ -22,7 +23,7 @@ export async function generateMetadata({ params }: Ctx): Promise<Metadata> {
     title: supplier.name,
     description: `${supplier.name} — ${t('intelligence.publicProvidersSubtitle')}`,
     metadataBase: new URL(baseUrl),
-    alternates: { canonical: `/providers/${supplier.slug}` }
+    alternates: await buildLocalizedAlternates(`/providers/${supplier.slug}`)
   };
 }
 

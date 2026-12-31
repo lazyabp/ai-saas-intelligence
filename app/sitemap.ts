@@ -49,14 +49,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...models.map((m) => `/models/${m.slug}`)
   ];
 
+  const urlFor = (path: string, code: string) => {
+    const localized = localizedPath(path, code, defaultLocale);
+    return localized === '/' ? baseUrl : `${baseUrl}${localized}`;
+  };
+
   return paths.flatMap((path) => {
     const urls = locales.map((locale) => ({
       code: locale.code,
-      url: `${baseUrl}${localizedPath(path, locale.code, defaultLocale)}`
+      url: urlFor(path, locale.code)
     }));
     const defaultUrl =
       urls.find((item) => item.code === defaultLocale)?.url ??
-      `${baseUrl}${path}`;
+      (path === '/' ? baseUrl : `${baseUrl}${path}`);
     const languages: Record<string, string> = {};
     for (const item of urls) {
       languages[hreflangFor(item.code)] = item.url;

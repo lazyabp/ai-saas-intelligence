@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getServerLocale, getServerT } from '@/lib/i18n-server';
 import { localizedPath } from '@/lib/i18n';
+import { buildLocalizedAlternates } from '@/lib/i18n-seo';
 import { listModels } from '@/lib/intelligence/queries';
 import { searchParamsToRecord } from '@/lib/intelligence/http';
 import { modelQuerySchema, PUBLIC_VERIFICATION_STATUSES } from '@/lib/intelligence/validation';
@@ -17,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: t('intelligence.publicModelsTitle'),
     description: t('intelligence.publicModelsSubtitle'),
     metadataBase: new URL(baseUrl),
-    alternates: { canonical: '/models' }
+    alternates: await buildLocalizedAlternates('/models')
   };
 }
 

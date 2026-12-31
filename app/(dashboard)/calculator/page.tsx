@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getServerLocale, getServerT } from '@/lib/i18n-server';
 import { localizedPath } from '@/lib/i18n';
+import { buildLocalizedAlternates } from '@/lib/i18n-seo';
 import { listModels } from '@/lib/intelligence/queries';
 import { modelQuerySchema } from '@/lib/intelligence/validation';
 import { CalculatorForm } from '@/components/pricing/calculator-form';
@@ -15,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: t('pricingIntel.calculatorTitle'),
     description: t('pricingIntel.calculatorSubtitle'),
     metadataBase: new URL(baseUrl),
-    alternates: { canonical: '/calculator' }
+    alternates: await buildLocalizedAlternates('/calculator')
   };
 }
 

@@ -124,6 +124,8 @@ On the **Users** page, the "Make admin / Revoke admin" button flips `platformRol
 | `/admin/plans` | Plan CRUD — new-plan form + edit-per-plan, enable/disable, delete |
 | `/admin/orders` | Stripe subscriptions + invoices readouts + Sync button |
 | `/admin/settings` | Site name / announcement / signup toggle + env var health check |
+| `/admin/translations` | Translation center — per-locale matrix, coverage, dialog editing, CSV/JSON import (preview + apply) and export |
+| `/admin/languages` | Language registry — add / enable / disable / set default / fallback / direction / sort order (no code changes or DDL needed) |
 
 ## Administration Panel — Key Behaviors
 
@@ -183,6 +185,17 @@ The same factory (`validatedActionWithUser`, `validatedAction`) is shared with t
 ### Build-time safety
 
 `app/(admin)/admin/layout.tsx` exports `export const dynamic = 'force-dynamic'`, which tells Next.js to render admin routes on every request and never statically prerender them. This keeps Stripe and Postgres out of the production build step.
+
+## Multilingual (i18n)
+
+The app supports runtime-managed locales: the `locales` table is the language registry, `translations` stores per-entity content translations (settings / plans / email templates), and UI strings come from `lib/locales/<code>.json` with automatic fallback to English.
+
+- URLs: default locale has no prefix (`/models`), other enabled locales use `/<code>/models` (`/zh/models`, `/ja/models`); `/admin` and `/api` are never prefixed.
+- SEO: every public page emits a localized `canonical` plus `hreflang` alternates for all enabled locales and `x-default`; `/sitemap.xml` mirrors the same alternates. See `lib/i18n-seo.ts`.
+- Admin editing: language switcher in `/admin` (cookie `admin_locale`), per-language tabs in settings/plan/email forms, translation center `/admin/translations` with coverage, dialog editing, CSV/JSON import (preview then transactional apply) and export, language management in `/admin/languages`.
+- Client bundle: only the current locale's merged messages are sent from the server to `LocaleProvider`; dictionaries stay server-only.
+- Adding a language needs no code change or migration: register it in `/admin/languages` (optional `lib/locales/<code>.json` dictionary file), then import content translations via the translation center. See the operations guide: [docs/I18N_OPERATIONS.md](docs/I18N_OPERATIONS.md) (新语言操作手册、翻译 CSV/JSON 规范、缓存与校验脚本).
+- Verification scripts: `node lib/intelligence/i18n.check.mjs`, `node lib/intelligence/translation.check.mjs`, `node lib/intelligence/i18n-drill.check.mjs`, `node lib/intelligence/ui-workbench.check.mjs`.
 
 ## Testing Payments
 

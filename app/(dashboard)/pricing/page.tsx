@@ -7,6 +7,7 @@ import { getTeamForUser } from '@/lib/db/queries';
 import { SubmitButton } from './submit-button';
 import { getServerLocale, getServerT } from '@/lib/i18n-server';
 import { localizedPath, hreflangFor } from '@/lib/i18n';
+import { buildLocalizedAlternates } from '@/lib/i18n-seo';
 import { localizePlans } from '@/lib/i18n-plan';
 import { CountPill, PageTitle } from '@/components/ui-workbench/primitives';
 
@@ -15,7 +16,13 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getServerT();
-  return { title: t('pricing.title'), description: t('pricing.subtitle') };
+  const baseUrl = process.env.BASE_URL ?? 'http://localhost:3000';
+  return {
+    title: t('pricing.title'),
+    description: t('pricing.subtitle'),
+    metadataBase: new URL(baseUrl),
+    alternates: await buildLocalizedAlternates('/pricing')
+  };
 }
 
 export default async function PricingPage() {

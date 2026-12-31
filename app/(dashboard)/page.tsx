@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getServerLocale, getServerT } from '@/lib/i18n-server';
 import { localizedPath } from '@/lib/i18n';
+import { buildLocalizedAlternates } from '@/lib/i18n-seo';
 import { getLocalizedSettings } from '@/lib/settings';
 import { listModels, listSuppliers } from '@/lib/intelligence/queries';
 import { modelQuerySchema, supplierQuerySchema } from '@/lib/intelligence/validation';
@@ -32,7 +33,7 @@ export async function generateMetadata(): Promise<Metadata> {
     keywords: s.homeKeywords,
     applicationName: s.siteName,
     metadataBase: new URL(baseUrl),
-    alternates: { canonical: '/' }
+    alternates: await buildLocalizedAlternates('/')
   };
 }
 

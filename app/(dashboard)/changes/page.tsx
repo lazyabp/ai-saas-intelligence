@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Activity, ArrowRight, CircleHelp, Filter, Search, ShieldCheck } from 'lucide-react';
 import { getServerLocale, getServerT } from '@/lib/i18n-server';
 import { localizedPath } from '@/lib/i18n';
+import { buildLocalizedAlternates } from '@/lib/i18n-seo';
 import { searchParamsToRecord } from '@/lib/intelligence/http';
 import { RATE_TYPES } from '@/lib/pricing/domain';
 import { listChangeRows } from '@/lib/pricing/queries';
@@ -18,7 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: t('publicNav.changes'),
     description: t('publicChanges.subtitle'),
     metadataBase: new URL(baseUrl),
-    alternates: { canonical: '/changes' }
+    alternates: await buildLocalizedAlternates('/changes')
   };
 }
 
