@@ -9,7 +9,10 @@
     "db:seed": "npx tsx lib/db/seed.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "worker:build": "node node_modules/typescript/bin/tsc -p worker/tsconfig.json",
+    "worker:start": "node worker/dist/worker/src/index.js",
+    "worker:credential": "node worker/scripts/issue-credential.mjs"
   },
   "dependencies": {
     "@tailwindcss/postcss": "4.1.7",
@@ -18,11 +21,13 @@
     "@types/react-dom": "19.1.5",
     "autoprefixer": "^10.4.21",
     "bcryptjs": "^3.0.2",
+    "bullmq": "^6.9.11",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "dotenv": "^16.5.0",
     "drizzle-kit": "^0.31.1",
     "drizzle-orm": "^0.43.1",
+    "ioredis": "^6.2.0",
     "jose": "^6.0.11",
     "lucide-react": "^0.511.0",
     "next": "15.6.0-canary.59",

@@ -92,6 +92,13 @@
       "when": 1798727001384,
       "tag": "0012_user_features",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798782415820,
+      "tag": "0013_worker_architecture",
+      "breakpoints": true
     }
   ]
 }

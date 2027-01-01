@@ -37,6 +37,9 @@ yarn-error.log*
 next-env.d.ts
 .vscode
 
+# worker build output
+worker/dist/
+
 # Docker
 postgres_data/
 .env*.local
