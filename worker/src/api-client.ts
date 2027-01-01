@@ -1,6 +1,9 @@
 import type {
+  WorkerFailureInput,
   WorkerHeartbeatInput,
-  WorkerRegisterInput
+  WorkerJobStartedInput,
+  WorkerRegisterInput,
+  WorkerResultInput
 } from '../../lib/jobs/contracts';
 import type { WorkerConfig } from './config';
 import { serializeError, type Logger } from './logger';
@@ -9,6 +12,9 @@ export type WorkerApiClient = {
   register: (input: WorkerRegisterInput) => Promise<unknown>;
   heartbeat: (input: WorkerHeartbeatInput) => Promise<unknown>;
   health: () => Promise<unknown>;
+  jobStarted: (input: WorkerJobStartedInput) => Promise<unknown>;
+  submitResult: (input: WorkerResultInput) => Promise<unknown>;
+  submitFailure: (input: WorkerFailureInput) => Promise<unknown>;
 };
 
 async function request(
@@ -58,7 +64,13 @@ export function createWorkerApiClient(config: WorkerConfig, log: Logger): Worker
     register: (input) => request(config, 'POST', '/api/internal/workers/register', input, 5000),
     heartbeat: (input) =>
       request(config, 'POST', '/api/internal/workers/heartbeat', input, 3000),
-    health: () => request(config, 'GET', '/api/internal/workers/health', undefined, 3000)
+    health: () => request(config, 'GET', '/api/internal/workers/health', undefined, 3000),
+    jobStarted: (input) =>
+      request(config, 'POST', '/api/internal/workers/jobs', input, 3000),
+    submitResult: (input) =>
+      request(config, 'POST', '/api/internal/workers/results', input, 10000),
+    submitFailure: (input) =>
+      request(config, 'POST', '/api/internal/workers/failures', input, 3000)
   };
 }
 

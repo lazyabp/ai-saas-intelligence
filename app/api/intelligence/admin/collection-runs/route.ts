@@ -9,6 +9,8 @@ import {
 import { IntelligenceError } from '@/lib/intelligence/service';
 import { getCollectionOverview, listCollectionRuns } from '@/lib/collection/queries';
 import { runCollection } from '@/lib/collection/service';
+import { collectionExecutionMode } from '@/lib/jobs/execution-mode';
+import { createCollectionJob } from '@/lib/jobs/service';
 
 const triggerSchema = z.object({
   supplierSlug: z.enum(['openai', 'anthropic', 'google-gemini', 'deepseek', 'mistral']),
@@ -52,6 +54,26 @@ export async function POST(request: Request) {
         400,
         'FIXTURE_NOT_CONFIGURED',
         'COLLECTION_FIXTURE_DIR is not configured on the server.'
+      );
+    }
+    const mode = collectionExecutionMode();
+    if (mode === 'queued') {
+      const jobType =
+        body.triggerType === 'scheduled' ? 'scheduled_collection' : 'manual_collection';
+      const payload: Record<string, unknown> = { supplierSlug: body.supplierSlug };
+      if (body.sourceId) payload.sourceId = body.sourceId;
+      const created = await createCollectionJob(
+        {
+          jobType,
+          supplierSlug: body.supplierSlug,
+          sourceId: body.sourceId,
+          payload
+        },
+        { createdByUserId: admin.id }
+      );
+      return jsonOk(
+        { mode: 'queued', job: created.job, deduplicated: created.deduplicated },
+        202
       );
     }
     const result = await runCollection(

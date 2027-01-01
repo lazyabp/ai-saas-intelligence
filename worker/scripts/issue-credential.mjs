@@ -14,6 +14,7 @@ dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 const ALL_SCOPES = [
   'worker:register',
   'worker:heartbeat',
+  'worker:jobs',
   'worker:results',
   'worker:failures',
   'worker:health'

@@ -6,6 +6,8 @@ import { IntelligenceError } from '@/lib/intelligence/service';
 import { firstZodError } from '@/lib/intelligence/validation';
 import { linkCandidateModel, reviewChangeCandidate } from '@/lib/collection/review-state';
 import { runCollection } from '@/lib/collection/service';
+import { collectionExecutionMode } from '@/lib/jobs/execution-mode';
+import { createCollectionJob } from '@/lib/jobs/service';
 
 function actionError(err: unknown): { error: string } {
   if (err instanceof ZodError) return { error: firstZodError(err) };
@@ -27,6 +29,19 @@ export const triggerCollectionAction = validatedActionWithAdmin(
           'FIXTURE_NOT_CONFIGURED',
           'COLLECTION_FIXTURE_DIR is not configured on the server.'
         );
+      }
+      if (collectionExecutionMode() === 'queued') {
+        const created = await createCollectionJob(
+          {
+            jobType: 'manual_collection',
+            supplierSlug,
+            payload: { supplierSlug }
+          },
+          { createdByUserId: admin.id }
+        );
+        return {
+          success: `Collection job #${created.job.id} queued (${created.job.status})`
+        };
       }
       const result = await runCollection(
         {

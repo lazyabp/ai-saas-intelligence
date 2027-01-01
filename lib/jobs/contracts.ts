@@ -46,6 +46,7 @@ export type WorkerStatus = (typeof WORKER_STATUSES)[number];
 export const WORKER_SCOPES = [
   'worker:register',
   'worker:heartbeat',
+  'worker:jobs',
   'worker:results',
   'worker:failures',
   'worker:health'
@@ -257,6 +258,19 @@ export const workerHeartbeatSchema = z
 
 export type WorkerHeartbeatInput = z.infer<typeof workerHeartbeatSchema>;
 
+export const workerJobStartedSchema = z
+  .object({
+    job_id: z.union([
+      z.number().int().positive(),
+      z.string().trim().min(1).max(128)
+    ]),
+    worker_id: workerIdSchema,
+    attempt: z.number().int().positive().max(100).optional()
+  })
+  .strict();
+
+export type WorkerJobStartedInput = z.infer<typeof workerJobStartedSchema>;
+
 export const workerFailureSchema = z
   .object({
     job_id: z.union([
@@ -266,7 +280,8 @@ export const workerFailureSchema = z
     worker_id: workerIdSchema,
     error_code: z.string().trim().min(1).max(64),
     error_message: z.string().trim().min(1).max(2000),
-    attempt: z.number().int().positive().optional()
+    attempt: z.number().int().positive().optional(),
+    retryable: z.boolean().optional()
   })
   .strict();
 
@@ -295,6 +310,7 @@ export const workerResultSchema = z
     parser_version: z.string().trim().min(1).max(64),
     structured_data: metadataSchema,
     validation_status: z.enum(['valid', 'invalid', 'skipped']),
+    attempt: z.number().int().positive().max(100).optional(),
     snapshot: snapshotPayloadSchema.optional(),
     error: z
       .object({

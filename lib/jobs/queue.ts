@@ -202,6 +202,43 @@ export async function enqueueJob(input: EnqueueJobInput): Promise<EnqueueJobResu
   }
 }
 
+export async function getQueueJobState(bullJobId: string): Promise<string | null> {
+  let producer: ProducerState;
+  try {
+    producer = await getProducer();
+  } catch (err) {
+    if (err instanceof IntelligenceError) throw err;
+    throw new IntelligenceError(503, 'QUEUE_UNAVAILABLE', 'Queue backend is currently unavailable.');
+  }
+  try {
+    const job = await withTimeout(producer.queue.getJob(bullJobId), 3000, 'QUEUE_GET_TIMEOUT');
+    if (!job) return null;
+    return await withTimeout(job.getState(), 3000, 'QUEUE_STATE_TIMEOUT');
+  } catch (err) {
+    if (err instanceof IntelligenceError) throw err;
+    logQueueError('get job state failed', err);
+    throw new IntelligenceError(503, 'QUEUE_UNAVAILABLE', 'Queue backend is currently unavailable.');
+  }
+}
+
+export async function removeQueueJob(bullJobId: string): Promise<boolean> {
+  let producer: ProducerState;
+  try {
+    producer = await getProducer();
+  } catch (err) {
+    if (err instanceof IntelligenceError) throw err;
+    throw new IntelligenceError(503, 'QUEUE_UNAVAILABLE', 'Queue backend is currently unavailable.');
+  }
+  try {
+    const removed = await withTimeout(producer.queue.remove(bullJobId), 3000, 'QUEUE_REMOVE_TIMEOUT');
+    return Number(removed ?? 0) > 0;
+  } catch (err) {
+    if (err instanceof IntelligenceError) throw err;
+    logQueueError('remove job failed', err);
+    throw new IntelligenceError(503, 'QUEUE_UNAVAILABLE', 'Queue backend is currently unavailable.');
+  }
+}
+
 export type QueueHealth = {
   available: boolean;
   queue: string;

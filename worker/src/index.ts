@@ -110,7 +110,8 @@ async function main(): Promise<void> {
         version: WORKER_VERSION,
         capabilities: {
           jobTypes: [TEST_JOB_TYPE],
-          phase: 1
+          phase: 2,
+          supportsControlPlaneReporting: true
         },
         concurrency: config.concurrency,
         metadata: {
@@ -145,6 +146,7 @@ async function main(): Promise<void> {
     config,
     connection,
     log,
+    apiClient,
     onJobStart: () => {
       activeJobs += 1;
     },
