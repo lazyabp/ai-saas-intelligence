@@ -6,6 +6,7 @@ import { listModels } from '@/lib/intelligence/queries';
 import { searchParamsToRecord } from '@/lib/intelligence/http';
 import { modelQuerySchema, PUBLIC_VERIFICATION_STATUSES } from '@/lib/intelligence/validation';
 import { getPublicPriceRows } from '@/lib/pricing/queries';
+import { getPublicHistorySince } from '@/lib/billing/server';
 import { Table2 } from 'lucide-react';
 import { CountPill, Note, PageTitle } from '@/components/ui-workbench/primitives';
 import { ModelFilterToolbar } from '@/components/ui-workbench/model-filter-toolbar';
@@ -32,9 +33,10 @@ export default async function ModelsPage({
   const raw = searchParamsToRecord(await searchParams);
   const parsed = modelQuerySchema.safeParse(raw);
   const q = { ...(parsed.success ? parsed.data : modelQuerySchema.parse({})), pageSize: 20 };
+  const since = await getPublicHistorySince();
   const [page, prices] = await Promise.all([
     listModels(q, { publicOnly: true }),
-    getPublicPriceRows({ limit: 1000 })
+    getPublicPriceRows({ limit: 1000, since })
   ]);
 
   const ratesBySlug: Record<string, { input?: string; output?: string; currency?: string; unit?: string }> = {};

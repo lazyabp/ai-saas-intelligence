@@ -48,7 +48,8 @@ export default async function PricingPage() {
     new Intl.NumberFormat(hreflangFor(locale), {
       style: 'currency',
       currency: currency.toUpperCase(),
-      maximumFractionDigits: 2
+      minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
+      maximumFractionDigits: cents % 100 === 0 ? 0 : 2
     }).format(cents / 100);
   const intervalLabels: Record<string, string> = {
     month: t('pricing.intervalMonth'),
@@ -86,10 +87,11 @@ export default async function PricingPage() {
         </div>
       ) : (
         <div className="plan-grid">
-          {localizedPlans.map((plan, index) => {
+          {localizedPlans.map((plan) => {
             const { name, description, features } = plan;
             const isCurrent = currentPlan?.id === plan.id;
-            const isPopular = index === 1 && !isCurrent;
+            const isFree = plan.amountCents === 0 && !plan.stripePriceId;
+            const isPopular = plan.name.trim().toLowerCase() === 'plus' && !isCurrent;
             return (
               <div
                 key={plan.id}
@@ -103,7 +105,11 @@ export default async function PricingPage() {
                 {description && <p className="plan-desc">{description}</p>}
                 <div className="plan-price">
                   <strong>{formatMoney(plan.amountCents, plan.currency)}</strong>
-                  <span>{t('pricing.perUser').replace('{interval}', intervalLabels[plan.interval] ?? plan.interval)}</span>
+                  {isFree ? (
+                    <span>{t('pricing.freeForever')}</span>
+                  ) : (
+                    <span>{t('pricing.perUser').replace('{interval}', intervalLabels[plan.interval] ?? plan.interval)}</span>
+                  )}
                 </div>
                 {plan.trialDays > 0 && (
                   <p className="plan-trial">{t('pricing.withTrial').replace('{days}', String(plan.trialDays))}</p>
@@ -117,6 +123,10 @@ export default async function PricingPage() {
                   <button type="button" className="btn-secondary plan-current-btn" disabled>
                     <Check size={14} /> {t('pricing.current')}
                   </button>
+                ) : isFree ? (
+                  <Link href={localizedPath('/sign-up', locale)} className="btn-primary">
+                    {t('pricing.startFree')}
+                  </Link>
                 ) : plan.stripePriceId ? (
                   <form action={checkoutAction}>
                     <input type="hidden" name="priceId" value={plan.stripePriceId} />

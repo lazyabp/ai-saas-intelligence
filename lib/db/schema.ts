@@ -5,6 +5,7 @@ import {
   text,
   timestamp,
   integer,
+  numeric,
   jsonb,
   boolean,
   uniqueIndex,
@@ -269,4 +270,160 @@ export enum ActivityType {
   REMOVE_TEAM_MEMBER = 'REMOVE_TEAM_MEMBER',
   INVITE_TEAM_MEMBER = 'INVITE_TEAM_MEMBER',
   ACCEPT_INVITATION = 'ACCEPT_INVITATION',
+  SAVE_CALCULATION = 'SAVE_CALCULATION',
+  CREATE_MONITOR = 'CREATE_MONITOR',
+  CREATE_BUDGET = 'CREATE_BUDGET',
+  EXPORT_CSV = 'EXPORT_CSV',
+  CREATE_API_KEY = 'CREATE_API_KEY',
+  REVOKE_API_KEY = 'REVOKE_API_KEY',
+  SUBMIT_FEEDBACK = 'SUBMIT_FEEDBACK',
 }
+
+// ---------- Phase 6: plan-gated user features ----------
+
+export const savedCalculations = pgTable(
+  'saved_calculations',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id')
+      .notNull()
+      .references(() => teams.id),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id),
+    name: varchar('name', { length: 120 }).notNull(),
+    modelSlug: varchar('model_slug', { length: 180 }).notNull(),
+    workload: jsonb('workload').notNull().default(sql`'{}'::jsonb`),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [index('saved_calculations_team_idx').on(table.teamId)]
+);
+
+export const priceMonitors = pgTable(
+  'price_monitors',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id')
+      .notNull()
+      .references(() => teams.id),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id),
+    modelSlug: varchar('model_slug', { length: 180 }).notNull(),
+    rateType: varchar('rate_type', { length: 60 }),
+    active: boolean('active').notNull().default(true),
+    emailEnabled: boolean('email_enabled').notNull().default(true),
+    lastAlertedAt: timestamp('last_alerted_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => [index('price_monitors_team_idx').on(table.teamId)]
+);
+
+export const priceAlertEvents = pgTable(
+  'price_alert_events',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id')
+      .notNull()
+      .references(() => teams.id),
+    userId: integer('user_id').references(() => users.id),
+    monitorId: integer('monitor_id').references(() => priceMonitors.id),
+    priceVersionId: integer('price_version_id'),
+    modelSlug: varchar('model_slug', { length: 180 }).notNull(),
+    rateType: varchar('rate_type', { length: 60 }),
+    summary: text('summary').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => [index('price_alert_events_team_idx').on(table.teamId)]
+);
+
+export const costBudgets = pgTable(
+  'cost_budgets',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id')
+      .notNull()
+      .references(() => teams.id),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id),
+    name: varchar('name', { length: 120 }).notNull(),
+    currency: varchar('currency', { length: 3 }).notNull().default('USD'),
+    monthlyLimit: numeric('monthly_limit', { precision: 18, scale: 6 }).notNull(),
+    notes: text('notes'),
+    modelSlug: varchar('model_slug', { length: 180 }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [index('cost_budgets_team_idx').on(table.teamId)]
+);
+
+export const apiKeys = pgTable(
+  'api_keys',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id')
+      .notNull()
+      .references(() => teams.id),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id),
+    name: varchar('name', { length: 100 }).notNull(),
+    keyPrefix: varchar('key_prefix', { length: 16 }).notNull(),
+    keyHash: varchar('key_hash', { length: 64 }).notNull().unique(),
+    lastUsedAt: timestamp('last_used_at'),
+    revokedAt: timestamp('revoked_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => [index('api_keys_team_idx').on(table.teamId)]
+);
+
+export const apiUsage = pgTable(
+  'api_usage',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id')
+      .notNull()
+      .references(() => teams.id),
+    period: varchar('period', { length: 7 }).notNull(),
+    requestCount: integer('request_count').notNull().default(0),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex('api_usage_team_period_idx').on(table.teamId, table.period)]
+);
+
+export const csvExportLogs = pgTable(
+  'csv_export_logs',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id')
+      .notNull()
+      .references(() => teams.id),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id),
+    kind: varchar('kind', { length: 30 }).notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => [index('csv_export_logs_team_idx').on(table.teamId)]
+);
+
+export const dataFeedback = pgTable(
+  'data_feedback',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id')
+      .notNull()
+      .references(() => teams.id),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id),
+    subject: varchar('subject', { length: 200 }).notNull(),
+    message: text('message').notNull(),
+    priority: varchar('priority', { length: 16 }).notNull().default('normal'),
+    status: varchar('status', { length: 16 }).notNull().default('open'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => [index('data_feedback_team_idx').on(table.teamId)]
+);

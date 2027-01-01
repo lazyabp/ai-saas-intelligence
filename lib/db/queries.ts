@@ -127,11 +127,15 @@ export async function getUserWithTeam(userId: number) {
   return result[0];
 }
 
-export async function getActivityLogs() {
+export async function getActivityLogs(options: { teamId?: number | null; teamWide?: boolean } = {}) {
   const user = await getUser();
   if (!user) {
     throw new Error('User not authenticated');
   }
+  const where =
+    options.teamWide && options.teamId
+      ? eq(activityLogs.teamId, options.teamId)
+      : eq(activityLogs.userId, user.id);
 
   return await db
     .select({
@@ -139,13 +143,14 @@ export async function getActivityLogs() {
       action: activityLogs.action,
       timestamp: activityLogs.timestamp,
       ipAddress: activityLogs.ipAddress,
-      userName: users.name
+      userName: users.name,
+      userEmail: users.email
     })
     .from(activityLogs)
     .leftJoin(users, eq(activityLogs.userId, users.id))
-    .where(eq(activityLogs.userId, user.id))
+    .where(where)
     .orderBy(desc(activityLogs.timestamp))
-    .limit(10);
+    .limit(options.teamWide ? 50 : 10);
 }
 
 export async function getTeamForUser() {

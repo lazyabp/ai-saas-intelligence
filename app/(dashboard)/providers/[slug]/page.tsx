@@ -4,6 +4,7 @@ import { localizedPath } from '@/lib/i18n';
 import { buildLocalizedAlternates } from '@/lib/i18n-seo';
 import { getSupplierBySlug } from '@/lib/intelligence/queries';
 import { getPublicPriceRows } from '@/lib/pricing/queries';
+import { getPublicHistorySince } from '@/lib/billing/server';
 import { ExternalLink, Layers3, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -34,7 +35,8 @@ export default async function ProviderDetailPage({ params }: Ctx) {
   const t = await getServerT();
   const locale = await getServerLocale();
   const lp = (path: string) => localizedPath(path, locale);
-  const priceRows = await getPublicPriceRows({ supplierId: supplier.id });
+  const since = await getPublicHistorySince();
+  const priceRows = await getPublicPriceRows({ supplierId: supplier.id, since });
   const modalities = Array.isArray(supplier.supportedModalities) ? supplier.supportedModalities : [];
 
   return (

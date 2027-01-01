@@ -4,6 +4,7 @@ import { localizedPath } from '@/lib/i18n';
 import { buildLocalizedAlternates } from '@/lib/i18n-seo';
 import { listModels } from '@/lib/intelligence/queries';
 import { modelQuerySchema } from '@/lib/intelligence/validation';
+import { getCurrentPlanContext, getUsageSummary } from '@/lib/billing/server';
 import { CalculatorForm } from '@/components/pricing/calculator-form';
 import { CountPill, Note, PageTitle } from '@/components/ui-workbench/primitives';
 import { Calculator } from 'lucide-react';
@@ -32,6 +33,10 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
     label: `${m.supplierName} / ${m.modelName} (${m.modelId})`,
     verifiedAt: m.lastVerifiedAt ? new Date(m.lastVerifiedAt).toISOString() : null
   }));
+  const plan = await getCurrentPlanContext();
+  const usage = plan.teamId
+    ? await getUsageSummary(plan.teamId)
+    : { savedCalculations: 0 };
 
   return (
     <>
@@ -45,7 +50,15 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
       {models.length === 0 ? (
         <div className="panel"><div className="empty-state"><Calculator size={22} /><strong>{t('pricingIntel.noModels')}</strong></div></div>
       ) : (
-        <CalculatorForm models={models} defaultModelSlug={defaultModelSlug} />
+        <CalculatorForm
+          models={models}
+          defaultModelSlug={defaultModelSlug}
+          authenticated={plan.userId !== null}
+          saveLimit={plan.entitlements.savedCalculations}
+          savedCount={usage.savedCalculations}
+          canForecast={plan.entitlements.forecast}
+          planName={plan.entitlements.name}
+        />
       )}
       <div className="trust-strip">
         <div className="trust-icon"><Calculator size={20} /></div>

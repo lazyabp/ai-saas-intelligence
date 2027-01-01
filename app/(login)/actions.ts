@@ -33,6 +33,7 @@ import {
   notifyUser,
   sendTemplateEmail
 } from '@/lib/email/service';
+import { getPlanContextForTeam } from '@/lib/billing/server';
 
 async function logActivity(
   teamId: number | null | undefined,
@@ -187,6 +188,19 @@ export const signUp = validatedAction(signUpSchema, async (data, formData) => {
     if (invitation) {
       teamId = invitation.teamId;
       userRole = invitation.role;
+
+      const plan = await getPlanContextForTeam(teamId);
+      const [memberCountRow] = await db
+        .select({ value: sql<number>`count(*)::int` })
+        .from(teamMembers)
+        .where(eq(teamMembers.teamId, teamId));
+      if ((memberCountRow?.value ?? 0) >= plan.entitlements.teamMembers) {
+        return {
+          error: t('team.memberLimitReached').replace('{limit}', String(plan.entitlements.teamMembers)),
+          email,
+          password
+        };
+      }
 
       await db
         .update(invitations)
@@ -516,6 +530,29 @@ export const inviteTeamMember = validatedActionWithUser(
 
     if (existingInvitation.length > 0) {
       return { error: t('team.inviteAlreadySent') };
+    }
+
+    const plan = await getPlanContextForTeam(userWithTeam.teamId);
+    const [memberCountRow] = await db
+      .select({ value: sql<number>`count(*)::int` })
+      .from(teamMembers)
+      .where(eq(teamMembers.teamId, userWithTeam.teamId));
+    const [pendingRow] = await db
+      .select({ value: sql<number>`count(*)::int` })
+      .from(invitations)
+      .where(
+        and(
+          eq(invitations.teamId, userWithTeam.teamId),
+          eq(invitations.status, 'pending')
+        )
+      );
+    if (
+      (memberCountRow?.value ?? 0) + (pendingRow?.value ?? 0) >=
+      plan.entitlements.teamMembers
+    ) {
+      return {
+        error: t('team.memberLimitReached').replace('{limit}', String(plan.entitlements.teamMembers))
+      };
     }
 
     // Create a new invitation

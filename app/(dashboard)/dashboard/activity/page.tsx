@@ -9,10 +9,17 @@ import {
   UserMinus,
   Mail,
   CheckCircle,
+  Calculator,
+  Bell,
+  Wallet,
+  Download,
+  KeyRound,
+  MessageSquare,
   type LucideIcon,
 } from 'lucide-react';
 import { ActivityType } from '@/lib/db/schema';
 import { getActivityLogs } from '@/lib/db/queries';
+import { getCurrentPlanContext } from '@/lib/billing/server';
 import { getServerT } from '@/lib/i18n-server';
 
 const iconMap: Record<ActivityType, LucideIcon> = {
@@ -26,6 +33,13 @@ const iconMap: Record<ActivityType, LucideIcon> = {
   [ActivityType.REMOVE_TEAM_MEMBER]: UserMinus,
   [ActivityType.INVITE_TEAM_MEMBER]: Mail,
   [ActivityType.ACCEPT_INVITATION]: CheckCircle,
+  [ActivityType.SAVE_CALCULATION]: Calculator,
+  [ActivityType.CREATE_MONITOR]: Bell,
+  [ActivityType.CREATE_BUDGET]: Wallet,
+  [ActivityType.EXPORT_CSV]: Download,
+  [ActivityType.CREATE_API_KEY]: KeyRound,
+  [ActivityType.REVOKE_API_KEY]: KeyRound,
+  [ActivityType.SUBMIT_FEEDBACK]: MessageSquare,
 };
 
 type Translator = (key: string, fallback?: string) => string;
@@ -66,6 +80,20 @@ function formatAction(action: ActivityType, t: Translator): string {
       return t('activity.inviteSent');
     case ActivityType.ACCEPT_INVITATION:
       return t('activity.inviteAccepted');
+    case ActivityType.SAVE_CALCULATION:
+      return t('features.activitySaveCalculation');
+    case ActivityType.CREATE_MONITOR:
+      return t('features.activityCreateMonitor');
+    case ActivityType.CREATE_BUDGET:
+      return t('features.activityCreateBudget');
+    case ActivityType.EXPORT_CSV:
+      return t('features.activityExportCsv');
+    case ActivityType.CREATE_API_KEY:
+      return t('features.activityCreateApiKey');
+    case ActivityType.REVOKE_API_KEY:
+      return t('features.activityRevokeApiKey');
+    case ActivityType.SUBMIT_FEEDBACK:
+      return t('features.activitySubmitFeedback');
     default:
       return t('shared.unknown');
   }
@@ -73,7 +101,9 @@ function formatAction(action: ActivityType, t: Translator): string {
 
 export default async function ActivityPage() {
   const t = await getServerT();
-  const logs = await getActivityLogs();
+  const plan = await getCurrentPlanContext();
+  const teamWide = plan.entitlements.teamSharing && Boolean(plan.teamId);
+  const logs = await getActivityLogs({ teamId: plan.teamId, teamWide });
 
   return (
     <section className="flex-1 p-4 lg:p-8">
@@ -82,7 +112,7 @@ export default async function ActivityPage() {
       </h1>
       <Card>
         <CardHeader>
-          <CardTitle>{t('activity.recent')}</CardTitle>
+          <CardTitle>{teamWide ? t('features.teamActivity') : t('activity.recent')}</CardTitle>
         </CardHeader>
         <CardContent>
           {logs.length > 0 ? (
@@ -104,6 +134,9 @@ export default async function ActivityPage() {
                         {formattedAction}
                         {log.ipAddress && t('activity.fromIp').replace('{ip}', log.ipAddress)}
                       </p>
+                      {teamWide && (log.userName || log.userEmail) && (
+                        <p className="text-xs text-gray-500">{log.userName || log.userEmail}</p>
+                      )}
                       <p className="text-xs text-gray-500">
                         {getRelativeTime(new Date(log.timestamp), t)}
                       </p>

@@ -9,7 +9,9 @@ import {
   aiPriceVersions
 } from '@/lib/db/intelligence-schema';
 import { IntelligenceError } from '@/lib/intelligence/service';
+import { dispatchPriceAlerts } from '@/lib/billing/alerts';
 import { conditionsDigest, type PricingCondition } from './conditions';
+import { Decimal } from './decimal';
 import { getPriceById } from './queries';
 import { priceInputSchema, publishPriceChangeSchema } from './validation';
 
@@ -156,7 +158,11 @@ export async function createPrice(raw: unknown, adminUserId: number) {
       return row.id;
     });
     revalidatePricing();
-    return await requirePriceById(createdId);
+    const saved = await requirePriceById(createdId);
+    if (saved.publicationStatus === 'published' && saved.verificationStatus === 'verified') {
+      await dispatchPriceAlerts({ priceVersionId: saved.priceVersionId });
+    }
+    return saved;
   } catch (err) {
     mapPriceDbError(err);
   }
@@ -251,7 +257,12 @@ export async function publishPriceChange(
       return row.id;
     });
     revalidatePricing();
-    return await requirePriceById(newId);
+    const saved = await requirePriceById(newId);
+    await dispatchPriceAlerts({
+      priceVersionId: saved.priceVersionId,
+      previousAmount: Decimal.from(current.amount).toString()
+    });
+    return saved;
   } catch (err) {
     mapPriceDbError(err);
   }

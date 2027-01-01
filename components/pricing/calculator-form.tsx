@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, ArrowRight, Calculator, Check, ChevronDown, ChevronUp, ExternalLink, ShieldCheck, Tag } from 'lucide-react';
 import { useI18n } from '@/components/locale-provider';
+import { SaveScenarioForm } from '@/components/billing/feature-forms';
 import type { CalculationIssue, CalculationIssueCode, CalculationResult } from '@/lib/pricing/domain';
 import { buildWorkloadFromForm, WorkloadFields } from './workload-fields';
 
@@ -56,10 +57,20 @@ function issueDetail(t: Translate, issue: CalculationIssue) {
 
 export function CalculatorForm({
   models,
-  defaultModelSlug
+  defaultModelSlug,
+  authenticated = false,
+  saveLimit = 0,
+  savedCount = 0,
+  canForecast = false,
+  planName = 'Free'
 }: {
   models: { slug: string; label: string; verifiedAt: string | null }[];
   defaultModelSlug?: string;
+  authenticated?: boolean;
+  saveLimit?: number | null;
+  savedCount?: number;
+  canForecast?: boolean;
+  planName?: string;
 }) {
   const { t, localizedHref } = useI18n();
   const [selectedSlug, setSelectedSlug] = useState(
@@ -69,6 +80,11 @@ export function CalculatorForm({
   const [priceLoading, setPriceLoading] = useState(false);
   const [priceError, setPriceError] = useState<string | null>(null);
   const [result, setResult] = useState<CalculationResult | null>(null);
+  const [submittedWorkload, setSubmittedWorkload] = useState<Record<string, unknown> | null>(null);
+  const [forecast, setForecast] = useState<{
+    currency: string | null;
+    months: { month: number; monthlyCost: string; cumulativeCost: string }[];
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [issuesExpanded, setIssuesExpanded] = useState(false);
@@ -115,6 +131,8 @@ export function CalculatorForm({
     const form = new FormData(e.currentTarget);
     try {
       const workload = buildWorkloadFromForm(form);
+      setSubmittedWorkload(workload);
+      setForecast(null);
       const response = await fetch('/api/intelligence/calculate', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -134,6 +152,34 @@ export function CalculatorForm({
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    if (!canForecast || !result || !submittedWorkload || result.monthlyCost === null) {
+      setForecast(null);
+      return;
+    }
+    let cancelled = false;
+    fetch('/api/intelligence/forecast', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ modelSlug: result.modelSlug ?? selectedSlug, workload: submittedWorkload })
+    })
+      .then((res) => res.json())
+      .then((json) => {
+        if (cancelled) return;
+        if (json?.data?.months) {
+          setForecast({ currency: json.data.currency ?? null, months: json.data.months });
+        } else {
+          setForecast(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setForecast(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [canForecast, result, submittedWorkload, selectedSlug]);
 
   return (
     <div className="calc-layout">
@@ -256,6 +302,64 @@ export function CalculatorForm({
                 </div>
               ))}
             </div>
+
+            {submittedWorkload && (
+              <section className="panel calc-result-panel">
+                <div className="panel-heading calc-result-heading">
+                  <div>
+                    <span className="section-kicker">{planName}</span>
+                    <h3>{t('features.saveScenario')}</h3>
+                  </div>
+                </div>
+                <SaveScenarioForm
+                  modelSlug={selectedSlug}
+                  workload={submittedWorkload}
+                  authenticated={authenticated}
+                  blockedReason={
+                    authenticated && saveLimit !== null && savedCount >= saveLimit
+                      ? t('features.savedLimitReached').replace('{limit}', String(saveLimit))
+                      : undefined
+                  }
+                />
+              </section>
+            )}
+
+            {canForecast && forecast && forecast.months.length > 0 && (
+              <section className="panel calc-result-panel">
+                <div className="panel-heading calc-result-heading">
+                  <div>
+                    <span className="section-kicker">{planName}</span>
+                    <h3>{t('features.forecastTitle')}</h3>
+                  </div>
+                </div>
+                <div className="table-wrap">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>{t('features.forecastMonth')}</th>
+                        <th>{t('pricingIntel.monthlyCost')}</th>
+                        <th>{t('features.forecastCumulative')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {forecast.months.map((item) => (
+                        <tr key={item.month}>
+                          <td className="mono">{item.month}</td>
+                          <td className="mono">{item.monthlyCost} {forecast.currency ?? ''}</td>
+                          <td className="mono">{item.cumulativeCost} {forecast.currency ?? ''}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
+            {!canForecast && (
+              <p className="footnote">
+                {t('features.forecastUpgrade')}{' '}
+                <Link href={localizedHref('/pricing')}>{t('features.upgradePlan')} →</Link>
+              </p>
+            )}
 
             {result.issues.length > 0 && (
               <section className="panel calc-result-panel calc-issues-panel">

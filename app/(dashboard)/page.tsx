@@ -6,6 +6,7 @@ import { getLocalizedSettings } from '@/lib/settings';
 import { listModels, listSuppliers } from '@/lib/intelligence/queries';
 import { modelQuerySchema, supplierQuerySchema } from '@/lib/intelligence/validation';
 import { getPublicPriceRows } from '@/lib/pricing/queries';
+import { getPublicHistorySince } from '@/lib/billing/server';
 import { Decimal } from '@/lib/pricing/decimal';
 import { priceTableLabels } from '@/components/public/price-table';
 import {
@@ -42,11 +43,12 @@ export default async function HomePage() {
   const locale = await getServerLocale();
   const lp = (path: string) => localizedPath(path, locale);
 
+  const since = await getPublicHistorySince();
   const [providersPage, modelsPage, priceRows, historyPage] = await Promise.all([
     listSuppliers(supplierQuerySchema.parse({ pageSize: 50, sort: 'lastVerifiedAt', order: 'desc' }), { publicOnly: true }),
     listModels(modelQuerySchema.parse({ pageSize: 50, sort: 'lastVerifiedAt', order: 'desc' }), { publicOnly: true }),
-    getPublicPriceRows({ limit: 15 }),
-    getPublicPriceRows({ limit: 50 })
+    getPublicPriceRows({ limit: 15, since }),
+    getPublicPriceRows({ limit: 50, since })
   ]);
 
   const modelLabels = new Map<number, { slug?: string; name?: string; supplierName?: string }>();

@@ -29,6 +29,7 @@ export type CompareItem = {
 type CompareContextValue = {
   items: CompareItem[];
   hydrated: boolean;
+  maxCompare: number;
   has: (slug: string) => boolean;
   add: (item: CompareItem) => void;
   toggle: (item: CompareItem) => void;
@@ -53,6 +54,7 @@ function isCompareItem(value: unknown): value is CompareItem {
 export function CompareProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CompareItem[]>([]);
   const [hydrated, setHydrated] = useState(false);
+  const [maxCompare, setMaxCompare] = useState(2);
 
   useEffect(() => {
     try {
@@ -68,6 +70,26 @@ export function CompareProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
+    fetch('/api/billing/entitlements')
+      .then((res) => res.json())
+      .then((json) => {
+        if (cancelled) return;
+        const limit = json?.data?.entitlements?.compareModels;
+        if (typeof limit === 'number' && limit > 0) {
+          setMaxCompare(limit);
+          setItems((prev) => (prev.length > limit ? prev.slice(0, limit) : prev));
+        }
+      })
+      .catch(() => {
+        // Keep the Free plan limit when entitlement lookup fails.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!hydrated) return;
     try {
       window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(items));
@@ -78,22 +100,22 @@ export function CompareProvider({ children }: { children: React.ReactNode }) {
 
   const has = useCallback((slug: string) => items.some((i) => i.slug === slug), [items]);
   const add = useCallback((item: CompareItem) => {
-    setItems((prev) => (prev.some((i) => i.slug === item.slug) || prev.length >= MAX_COMPARE ? prev : [...prev, item]));
-  }, []);
+    setItems((prev) => (prev.some((i) => i.slug === item.slug) || prev.length >= maxCompare ? prev : [...prev, item]));
+  }, [maxCompare]);
   const remove = useCallback((slug: string) => {
     setItems((prev) => prev.filter((i) => i.slug !== slug));
   }, []);
   const toggle = useCallback((item: CompareItem) => {
     setItems((prev) => {
       if (prev.some((i) => i.slug === item.slug)) return prev.filter((i) => i.slug !== item.slug);
-      return prev.length >= MAX_COMPARE ? prev : [...prev, item];
+      return prev.length >= maxCompare ? prev : [...prev, item];
     });
-  }, []);
+  }, [maxCompare]);
   const clear = useCallback(() => setItems([]), []);
 
   const value = useMemo(
-    () => ({ items, hydrated, has, add, toggle, remove, clear }),
-    [items, hydrated, has, add, toggle, remove, clear]
+    () => ({ items, hydrated, maxCompare, has, add, toggle, remove, clear }),
+    [items, hydrated, maxCompare, has, add, toggle, remove, clear]
   );
 
   return <CompareContext.Provider value={value}>{children}</CompareContext.Provider>;
@@ -104,14 +126,21 @@ export function CompareToggleButton({ item, variant = 'default' }: {
   variant?: 'default' | 'primary';
 }) {
   const { t } = useI18n();
-  const { has, toggle } = useCompare();
+  const { has, toggle, items, maxCompare } = useCompare();
   const active = has(item.slug);
+  const full = !active && items.length >= maxCompare;
+  const title = active
+    ? t('workbench.compareRemove')
+    : full
+      ? t('features.compareLimitReached').replace('{limit}', String(maxCompare))
+      : t('workbench.addToCompare');
   return (
     <button
       type="button"
       className={variant === 'primary' ? 'btn-primary' : `compare-row-btn${active ? ' active' : ''}`}
       aria-pressed={active}
-      title={active ? t('workbench.compareRemove') : t('workbench.addToCompare')}
+      disabled={full}
+      title={title}
       onClick={() => toggle(item)}
     >
       {active ? <Check size={14} /> : <GitCompareArrows size={14} />}

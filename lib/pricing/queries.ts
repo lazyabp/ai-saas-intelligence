@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, gt, lte, or, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, gt, lte, or, type SQL } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
 import {
   aiModels,
@@ -90,8 +90,9 @@ export async function getConditionsForPrice(priceId: number): Promise<PricingCon
   }));
 }
 
-function buildFilters(query: PriceQuery, publicOnly: boolean): SQL[] {
+function buildFilters(query: PriceQuery, publicOnly: boolean, since?: Date | null): SQL[] {
   const filters: SQL[] = [];
+  if (since) filters.push(gte(aiPriceVersions.effectiveFrom, since));
   if (publicOnly) {
     filters.push(
       eq(aiPriceVersions.publicationStatus, 'published'),
@@ -137,9 +138,9 @@ function buildFilters(query: PriceQuery, publicOnly: boolean): SQL[] {
 
 export async function listPrices(
   query: PriceQuery,
-  options: { publicOnly: boolean }
+  options: { publicOnly: boolean; since?: Date | null }
 ): Promise<Page<PriceRate>> {
-  const filters = buildFilters(query, options.publicOnly);
+  const filters = buildFilters(query, options.publicOnly, options.since);
   const where = filters.length > 0 ? and(...filters) : undefined;
   const offset = (query.page - 1) * query.pageSize;
 
@@ -210,6 +211,7 @@ export async function getPublicPriceRows(options: {
   modelId?: number;
   supplierId?: number;
   limit?: number;
+  since?: Date | null;
 } = {}): Promise<
   (PriceRate & { modelSlug: string; modelName: string; supplierName: string })[]
 > {
@@ -219,6 +221,11 @@ export async function getPublicPriceRows(options: {
     inArray(aiModels.verificationStatus, [...PUBLIC_VERIFICATION_STATUSES]),
     inArray(aiSuppliers.verificationStatus, [...PUBLIC_VERIFICATION_STATUSES])
   ];
+  if (options.since) {
+    filters.push(
+      or(isNull(aiPriceVersions.effectiveTo), gte(aiPriceVersions.effectiveFrom, options.since))!
+    );
+  }
   if (options.modelId) filters.push(eq(aiPriceVersions.modelId, options.modelId));
   if (options.supplierId) filters.push(eq(aiPriceVersions.supplierId, options.supplierId));
 
@@ -370,7 +377,7 @@ export type ChangeRow = {
 
 export async function listChangeRows(
   query: PriceQuery,
-  options: { publicOnly: boolean }
+  options: { publicOnly: boolean; since?: Date | null }
 ): Promise<{
   rows: ChangeRow[];
   total: number;
@@ -382,7 +389,7 @@ export async function listChangeRows(
 }> {
   const normalizedQuery = { ...query, includeHistory: true };
   const page = await listPrices(normalizedQuery, options);
-  const filters = buildFilters(normalizedQuery, options.publicOnly);
+  const filters = buildFilters(normalizedQuery, options.publicOnly, options.since);
   const baseWhere = filters.length > 0 ? and(...filters) : undefined;
   const [currentRow, closedRow] = await Promise.all([
     db

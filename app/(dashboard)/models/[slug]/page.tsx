@@ -7,6 +7,7 @@ import { localizedPath } from '@/lib/i18n';
 import { buildLocalizedAlternates } from '@/lib/i18n-seo';
 import { getModelBySlug } from '@/lib/intelligence/queries';
 import { getPublicPriceRows } from '@/lib/pricing/queries';
+import { getPublicHistorySince } from '@/lib/billing/server';
 import { priceTableLabels } from '@/components/public/price-table';
 import { Eyebrow, SectionHead, WorkbenchPriceTable } from '@/components/ui-workbench/primitives';
 import { CompareToggleButton } from '@/components/ui-workbench/compare';
@@ -34,7 +35,8 @@ export default async function ModelDetailPage({ params }: Ctx) {
   const t = await getServerT();
   const locale = await getServerLocale();
   const lp = (path: string) => localizedPath(path, locale);
-  const prices = await getPublicPriceRows({ modelId: model.id });
+  const since = await getPublicHistorySince();
+  const prices = await getPublicPriceRows({ modelId: model.id, since });
 
   return (
     <>

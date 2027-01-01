@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { Users, Settings, Shield, Activity, Menu } from 'lucide-react';
+import { Users, Settings, Shield, Activity, Menu, Calculator, Bell, BellRing, Wallet, KeyRound, MessageSquare } from 'lucide-react';
 import { useI18n } from '@/components/locale-provider';
 
 export default function DashboardLayout({
@@ -31,6 +31,36 @@ export default function DashboardLayout({
       href: localizedHref('/dashboard/activity'),
       icon: Activity,
       label: t('nav.activity')
+    },
+    {
+      href: localizedHref('/dashboard/scenarios'),
+      icon: Calculator,
+      label: t('nav.scenarios')
+    },
+    {
+      href: localizedHref('/dashboard/monitors'),
+      icon: Bell,
+      label: t('nav.monitors')
+    },
+    {
+      href: localizedHref('/dashboard/alerts'),
+      icon: BellRing,
+      label: t('nav.alerts')
+    },
+    {
+      href: localizedHref('/dashboard/budgets'),
+      icon: Wallet,
+      label: t('nav.budgets')
+    },
+    {
+      href: localizedHref('/dashboard/api'),
+      icon: KeyRound,
+      label: t('nav.api')
+    },
+    {
+      href: localizedHref('/dashboard/feedback'),
+      icon: MessageSquare,
+      label: t('nav.feedback')
     },
     {
       href: localizedHref('/dashboard/security'),

@@ -91,6 +91,15 @@ export const EMAIL_TEMPLATE_DEFAULTS: EmailTemplateDefault[] = [
     subjectEn: 'Action required: payment issue for {{teamName}}',
     bodyEn:
       '<p>Hi {{userName}},</p><p>We could not renew the subscription for <strong>{{teamName}}</strong>. Please update your billing details to avoid service interruption.</p><p><a href="{{dashboardUrl}}">Manage billing</a></p>'
+  },
+  {
+    code: 'price_alert',
+    name: 'Price alert / 价格变动提醒',
+    description: 'Sent to the watcher when a monitored model price changes.',
+    variables: ['appName', 'userName', 'modelName', 'providerName', 'modelSlug', 'rateType', 'oldAmount', 'newAmount', 'currency', 'unit', 'sourceUrl', 'effectiveFrom', 'alertsUrl'],
+    subjectEn: 'Price alert: {{modelName}} ({{rateType}}) changed on {{appName}}',
+    bodyEn:
+      '<p>Hi {{userName}},</p><p>A price you are monitoring has changed:</p><ul><li><strong>{{modelName}}</strong> ({{providerName}}, {{modelSlug}})</li><li>Rate: <strong>{{rateType}}</strong></li><li>Previous: {{oldAmount}}</li><li>New: <strong>{{newAmount}} / {{unit}}</strong></li><li>Effective from: {{effectiveFrom}}</li></ul><p><a href="{{sourceUrl}}">Official source</a> · <a href="{{alertsUrl}}">View all alerts</a></p>'
   }
 ];
 

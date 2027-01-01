@@ -62,5 +62,11 @@ export const EMAIL_TEMPLATE_TRANSLATIONS: Record<
       subject: '需要处理：{{teamName}} 的付款异常',
       body: '<p>你好 {{userName}}，</p><p>我们未能为 <strong>{{teamName}}</strong> 完成订阅续费。请及时更新付款信息，以免影响服务使用。</p><p><a href="{{dashboardUrl}}">管理付款方式</a></p>'
     }
+  },
+  price_alert: {
+    zh: {
+      subject: '价格变动提醒：{{modelName}}（{{rateType}}）在 {{appName}} 发生变化',
+      body: '<p>你好 {{userName}}，</p><p>你监控的价格发生变化：</p><ul><li><strong>{{modelName}}</strong>（{{providerName}}，{{modelSlug}}）</li><li>计费项：<strong>{{rateType}}</strong></li><li>旧价格：{{oldAmount}}</li><li>新价格：<strong>{{newAmount}} / {{unit}}</strong></li><li>生效日期：{{effectiveFrom}}</li></ul><p><a href="{{sourceUrl}}">官方来源</a> · <a href="{{alertsUrl}}">查看全部提醒</a></p>'
+    }
   }
 };
