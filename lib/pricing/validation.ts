@@ -110,7 +110,7 @@ export const compareRequestSchema = z.object({
   modelSlugs: z
     .array(z.string().trim().min(1).max(180))
     .min(1)
-    .max(10)
+    .max(20)
     .refine((v) => new Set(v).size === v.length, 'Duplicate modelSlugs are not allowed'),
   workload: workloadSchema
 });

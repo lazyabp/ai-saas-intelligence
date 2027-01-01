@@ -12,70 +12,60 @@ import { hashPassword } from '@/lib/auth/session';
 const defaultPlans = [
   {
     name: 'Free',
-    description: 'For all developers · No credit card required',
+    description: 'Free experience · Free forever · For everyday developers and anyone looking for AI models',
     amountCents: 0,
     features: [
-      'Browse public provider and model database',
-      'View currently verified prices',
-      'Basic model price comparison',
+      'Browse all public providers and model directory',
+      'View verified current prices',
+      'Basic model price comparison (up to 3)',
       'Basic cost calculator',
-      'Save up to 2 calculation scenarios',
+      'Save 2 cost calculation scenarios',
       'View price changes from the last 30 days',
-      'Show official price sources and verification times'
+      'View official price sources',
+      'View public price change records'
     ],
     sortOrder: 0
   },
   {
-    name: 'Base',
-    description: 'For indie developers and personal projects',
-    amountCents: 900,
+    name: 'Plus',
+    description: 'Recommended · For indie developers, AI app developers and small personal projects',
+    amountCents: 1900,
     features: [
       'Includes all features from the Free plan',
-      'Save up to 20 cost calculation scenarios',
-      'Compare up to 5 models simultaneously',
-      'View full 90-day price history',
-      'Set up to 5 price monitors',
+      'Save up to 50 cost calculation scenarios',
+      'Compare up to 10 models simultaneously',
+      'View complete price history',
+      'Up to 10 model price monitors',
+      'Email alerts for verified price changes',
       '10 CSV exports per month',
       'Customize token usage and cache hit rates',
-      'Personal cost budgeting plans'
+      'Multi-scenario cost simulation',
+      'Monthly cost forecasting',
+      'Monitor list management'
     ],
     sortOrder: 1
   },
   {
-    name: 'Plus',
-    description: 'For heavy developers and small AI SaaS',
-    amountCents: 2900,
-    features: [
-      'Includes all features from the Base plan',
-      'Unlimited saved cost-calculation scenarios',
-      'Compare up to 10 models simultaneously',
-      'Complete pricing history',
-      'Up to 50 price monitors',
-      'Email alerts for price changes',
-      'Bulk CSV import and export',
-      'Simulation of various business usage scenarios',
-      'Monthly cost forecasting',
-      'Priority handling of data-related feedback'
-    ],
-    sortOrder: 2
-  },
-  {
     name: 'Pro',
-    description: 'For AI startup teams and small businesses',
-    amountCents: 7900,
+    description: 'Team edition · For AI SaaS startups, development teams and small businesses',
+    amountCents: 5900,
     features: [
       'Includes all features from the Plus plan',
+      'Unlimited saved cost calculation scenarios',
+      'Compare up to 20 models simultaneously',
+      'Up to 100 model price monitors',
+      'Timely email alerts (after verification completes)',
+      '100 CSV exports per month',
+      'Bulk CSV import and export',
+      'Multi-project cost budget management',
+      'Advanced cost forecasting and analysis',
       'Up to 5 team members',
-      'Shared cost plans and monitoring lists',
-      'Up to 200 price monitors',
-      'Advanced bulk analysis',
-      'Multi-project budget management',
-      'API access (10,000 requests per month)',
-      'Bulk export of historical data',
+      'Shared team monitor lists',
+      'Data API, 10,000 requests per month',
       'Team activity logs',
       'Priority email support'
     ],
-    sortOrder: 3
+    sortOrder: 2
   }
 ];
 
@@ -90,6 +80,7 @@ async function createStripeProducts() {
   const stripe = getStripe();
 
   for (const plan of defaultPlans) {
+    if (plan.amountCents === 0) continue;
     const product = await stripe.products.create({
       name: plan.name,
       description: plan.description
@@ -116,59 +107,51 @@ const planTranslationsZh: Record<
 > = {
   Free: {
     name: '免费版',
-    description: '适合所有开发者 · 无需信用卡',
+    description: '免费体验 · 永久免费 · 适合普通开发者、正在寻找 AI 模型的用户',
     features: [
-      '浏览公开供应商和模型数据库',
-      '查看当前已核实价格',
-      '基础模型价格比较',
+      '浏览全部公开供应商和模型目录',
+      '查看已核实的当前价格',
+      '基础模型价格比较（最多 3 个）',
       '基础成本计算器',
-      '每月最多保存 2 个计算方案',
+      '保存 2 个成本计算方案',
       '查看最近 30 天价格变化',
-      '显示官方价格来源和核实时间'
-    ]
-  },
-  Base: {
-    name: '基础版',
-    description: '适合独立开发者和个人项目',
-    features: [
-      '包含 Free 全部功能',
-      '保存最多 20 个成本计算方案',
-      '同时比较最多 5 个模型',
-      '查看完整 90 天价格历史',
-      '设置最多 5 个价格监控',
-      '每月 10 次 CSV 导出',
-      '自定义 Token 用量和缓存命中率',
-      '个人成本预算方案'
+      '查看官方价格来源',
+      '查看公开价格变化记录'
     ]
   },
   Plus: {
     name: '进阶版',
-    description: '适合重度开发者和小型 AI SaaS',
+    description: '推荐套餐 · 适合独立开发者、AI 应用开发者、小型个人项目',
     features: [
-      '包含 Base 全部功能',
-      '无限保存成本计算方案',
+      '包含 Free 全部功能',
+      '保存最多 50 个成本计算方案',
       '同时比较最多 10 个模型',
-      '完整价格历史',
-      '最多 50 个价格监控',
-      '价格变化邮件提醒',
-      '批量 CSV 导入和导出',
-      '多种业务用量场景模拟',
+      '查看完整价格历史',
+      '最多 10 个模型价格监控',
+      '已核实价格变化的邮件提醒',
+      '每月 10 次 CSV 导出',
+      '自定义 Token 用量和缓存命中率',
+      '多场景成本模拟',
       '月度成本预测',
-      '优先处理数据问题反馈'
+      '监控列表管理'
     ]
   },
   Pro: {
-    name: '专业版',
-    description: '适合 AI 创业团队和小型企业',
+    name: '团队版',
+    description: '团队版 · 适合 AI SaaS 创业团队、开发团队、小型企业',
     features: [
       '包含 Plus 全部功能',
+      '保存无限成本计算方案',
+      '同时比较最多 20 个模型',
+      '最多 100 个模型价格监控',
+      '及时邮件提醒（以核实完成为准）',
+      '每月 100 次 CSV 导出',
+      '批量 CSV 导入和导出',
+      '多项目成本预算管理',
+      '高级成本预测和分析',
       '最多 5 个团队成员',
-      '共享成本方案和监控列表',
-      '最多 200 个价格监控',
-      '高级批量分析',
-      '多项目预算管理',
-      'API 访问，每月 10,000 次请求',
-      '历史数据批量导出',
+      '团队共享监控列表',
+      '数据 API，每月 10,000 次请求',
       '团队活动记录',
       '优先邮件支持'
     ]
@@ -222,7 +205,7 @@ async function seedPlans() {
       continue;
     }
 
-    const product = products.find((item) => item.name === plan.name);
+    const product = plan.amountCents === 0 ? undefined : products.find((item) => item.name === plan.name);
     const price = product
       ? prices.find((item) => item.productId === product.id)
       : undefined;
@@ -237,7 +220,7 @@ async function seedPlans() {
         amountCents: price?.unitAmount ?? plan.amountCents,
         currency: price?.currency ?? 'usd',
         interval: price?.interval ?? 'month',
-        trialDays: price?.trialPeriodDays ?? 7,
+        trialDays: plan.amountCents === 0 ? 0 : price?.trialPeriodDays ?? 7,
         features: plan.features,
         sortOrder: plan.sortOrder
       })

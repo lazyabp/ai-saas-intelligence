@@ -9,7 +9,7 @@ import { stripLocalePrefix } from '@/lib/i18n';
 import type { ComparisonResult } from '@/lib/pricing/domain';
 
 const STORAGE_KEY = 'api-intelligence-compare-models';
-const MAX_COMPARE = 10;
+const MAX_COMPARE = 20;
 
 const DEFAULT_WORKLOAD = {
   monthlyRequests: '10000',
@@ -54,7 +54,7 @@ function isCompareItem(value: unknown): value is CompareItem {
 export function CompareProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CompareItem[]>([]);
   const [hydrated, setHydrated] = useState(false);
-  const [maxCompare, setMaxCompare] = useState(2);
+  const [maxCompare, setMaxCompare] = useState(3);
 
   useEffect(() => {
     try {

@@ -1,4 +1,4 @@
-export type PlanTier = 'free' | 'base' | 'plus' | 'pro';
+export type PlanTier = 'free' | 'plus' | 'pro';
 
 export type PlanEntitlements = {
   tier: PlanTier;
@@ -31,7 +31,7 @@ export const PLAN_ENTITLEMENTS: Record<PlanTier, PlanEntitlements> = {
     tier: 'free',
     name: 'Free',
     savedCalculations: 2,
-    compareModels: 2,
+    compareModels: 3,
     historyDays: 30,
     priceMonitors: 0,
     csvExportsPerMonth: 0,
@@ -47,37 +47,17 @@ export const PLAN_ENTITLEMENTS: Record<PlanTier, PlanEntitlements> = {
     apiRequestsPerMonth: 0,
     prioritySupport: false
   },
-  base: {
-    tier: 'base',
-    name: 'Base',
-    savedCalculations: 20,
-    compareModels: 5,
-    historyDays: 90,
-    priceMonitors: 5,
-    csvExportsPerMonth: 10,
-    csvImport: false,
-    priceAlerts: false,
-    budgets: 1,
-    multiScenario: false,
-    forecast: false,
-    teamMembers: 1,
-    teamSharing: false,
-    advancedAnalysis: false,
-    historyExport: false,
-    apiRequestsPerMonth: 0,
-    prioritySupport: false
-  },
   plus: {
     tier: 'plus',
     name: 'Plus',
-    savedCalculations: null,
+    savedCalculations: 50,
     compareModels: 10,
     historyDays: null,
-    priceMonitors: 50,
-    csvExportsPerMonth: null,
-    csvImport: true,
+    priceMonitors: 10,
+    csvExportsPerMonth: 10,
+    csvImport: false,
     priceAlerts: true,
-    budgets: 1,
+    budgets: 0,
     multiScenario: true,
     forecast: true,
     teamMembers: 1,
@@ -85,16 +65,16 @@ export const PLAN_ENTITLEMENTS: Record<PlanTier, PlanEntitlements> = {
     advancedAnalysis: false,
     historyExport: false,
     apiRequestsPerMonth: 0,
-    prioritySupport: true
+    prioritySupport: false
   },
   pro: {
     tier: 'pro',
     name: 'Pro',
     savedCalculations: null,
-    compareModels: 10,
+    compareModels: 20,
     historyDays: null,
-    priceMonitors: 200,
-    csvExportsPerMonth: null,
+    priceMonitors: 100,
+    csvExportsPerMonth: 100,
     csvImport: true,
     priceAlerts: true,
     budgets: null,
@@ -109,13 +89,14 @@ export const PLAN_ENTITLEMENTS: Record<PlanTier, PlanEntitlements> = {
   }
 };
 
-export const PLAN_ORDER: PlanTier[] = ['free', 'base', 'plus', 'pro'];
+export const PLAN_ORDER: PlanTier[] = ['free', 'plus', 'pro'];
 
 export function tierFromPlanName(name: string | null | undefined): PlanTier {
   const normalized = (name ?? '').trim().toLowerCase();
-  if (normalized === 'base' || normalized.startsWith('base ')) return 'base';
   if (normalized === 'plus' || normalized.startsWith('plus ')) return 'plus';
   if (normalized === 'pro' || normalized.startsWith('pro ')) return 'pro';
+  // Legacy Base subscribers were folded into Plus when the packaging moved to 3 tiers.
+  if (normalized === 'base' || normalized.startsWith('base ')) return 'plus';
   return 'free';
 }
 
