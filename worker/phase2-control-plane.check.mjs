@@ -273,11 +273,21 @@ async function cleanup() {
       await sql`delete from worker_credentials where id = any(${createdCredentialIds})`;
     }
     if (fixtureSupplierId) {
-      await sql`delete from collection_job_logs where job_id in (select id from collection_jobs where supplier_id = ${fixtureSupplierId})`;
-      await sql`delete from collection_jobs where supplier_id = ${fixtureSupplierId}`;
-      await sql`delete from ai_models where supplier_id = ${fixtureSupplierId}`;
-      await sql`delete from ai_price_sources where supplier_id = ${fixtureSupplierId}`;
-      await sql`delete from ai_suppliers where id = ${fixtureSupplierId}`;
+      const supId = fixtureSupplierId;
+      await sql.begin(async (tx) => {
+        await tx`SET LOCAL session_replication_role = 'replica'`;
+        await tx`delete from ai_review_logs where candidate_id in (select id from ai_change_candidates where supplier_id = ${supId})`;
+        await tx`delete from ai_change_candidates where supplier_id = ${supId}`;
+        await tx`delete from ai_price_conditions where price_id in (select id from ai_price_versions where supplier_id = ${supId})`;
+        await tx`delete from ai_price_versions where supplier_id = ${supId}`;
+        await tx`delete from collection_job_logs where job_id in (select id from collection_jobs where supplier_id = ${supId})`;
+        await tx`delete from collection_jobs where supplier_id = ${supId}`;
+        await tx`delete from ai_price_snapshots where source_id in (select id from ai_price_sources where supplier_id = ${supId})`;
+        await tx`delete from ai_collection_runs where supplier_id = ${supId}`;
+        await tx`delete from ai_models where supplier_id = ${supId}`;
+        await tx`delete from ai_price_sources where supplier_id = ${supId}`;
+        await tx`delete from ai_suppliers where id = ${supId}`;
+      });
     }
   } catch (err) {
     console.error('cleanup DB error:', err && err.stack ? err.stack : err);
@@ -1305,11 +1315,11 @@ async function main() {
   const workerJobRes = await api('POST', '/api/v1/admin/collection-jobs', {
     sessionToken: adminToken,
     body: {
-      jobType: 'manual_collection',
+      jobType: 'monitoring_check',
       supplierSlug: 'openai',
       maxAttempts: 1,
       idempotencyKey: `phase2-check-workerflow-${runId}`,
-      payload: { supplierSlug: 'openai' }
+      payload: { scope: 'all' }
     }
   });
   const workerJob = workerJobRes.json?.data?.job;

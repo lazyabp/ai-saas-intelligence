@@ -12,7 +12,22 @@
     "noEmitOnError": true,
     "rootDir": "..",
     "outDir": "./dist",
+    "baseUrl": "..",
+    "paths": {
+      "@/*": ["*"]
+    },
     "types": ["node"]
   },
-  "include": ["./src/**/*.ts", "../lib/jobs/contracts.ts"]
+  "include": [
+    "./src/**/*.ts",
+    "../lib/jobs/contracts.ts",
+    "../lib/collection/types.ts",
+    "../lib/collection/validation.ts",
+    "../lib/collection/fetcher.ts",
+    "../lib/collection/parsers/**/*.ts",
+    "../lib/collection/adapters/**/*.ts",
+    "../lib/intelligence/validation.ts",
+    "../lib/pricing/conditions.ts",
+    "../lib/pricing/domain.ts"
+  ]
 }

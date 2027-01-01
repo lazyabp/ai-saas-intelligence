@@ -7,19 +7,26 @@ import {
   computeBackoffDelayMs,
   type WorkerResultInput
 } from '../../lib/jobs/contracts';
-import type { WorkerApiClient } from './api-client';
+import {
+  parseJobStartedResponse,
+  WorkerApiError,
+  type WorkerApiClient,
+  type WorkerJobContext
+} from './api-client';
 import type { WorkerConfig } from './config';
 import { serializeError, type Logger } from './logger';
 import { executeJob } from './processors';
+import type { ProviderRateLimiter } from './rate-limiter';
 
 const PRODUCTION_TYPE_SET = new Set<string>(PRODUCTION_JOB_TYPES);
 
 function errorCodeFrom(err: unknown): string {
   const message = err instanceof Error ? err.message : String(err);
   if (message.includes('JOB_TIMEOUT')) return 'JOB_TIMEOUT';
-  const prefixMatch = /^(JOB_TYPE_NOT_IMPLEMENTED|INVALID_JOB_PAYLOAD|UNKNOWN_JOB_TYPE|JOB_CANCELLED)/.exec(
-    message
-  );
+  const prefixMatch =
+    /^(JOB_TYPE_NOT_IMPLEMENTED|INVALID_JOB_PAYLOAD|UNKNOWN_JOB_TYPE|JOB_CANCELLED|RESULT_REJECTED|FETCH_FAILED|JOB_CONTEXT_UNAVAILABLE|JOB_CONTEXT_MISMATCH)/.exec(
+      message
+    );
   if (prefixMatch) return prefixMatch[1];
   if (err instanceof UnrecoverableError) return 'UNRECOVERABLE_ERROR';
   return 'WORKER_JOB_ERROR';
@@ -30,10 +37,11 @@ export function createQueueWorker(params: {
   connection: IORedis;
   log: Logger;
   apiClient: WorkerApiClient;
+  rateLimiter: ProviderRateLimiter;
   onJobStart?: () => void;
   onJobEnd?: () => void;
 }): Worker {
-  const { config, connection, log, apiClient } = params;
+  const { config, connection, log, apiClient, rateLimiter } = params;
 
   const worker = new Worker(
     JOB_QUEUE_NAME,
@@ -48,13 +56,18 @@ export function createQueueWorker(params: {
         jobType,
         attempt
       });
+      let jobContext: WorkerJobContext | null = null;
       if (isProductionJob) {
         try {
-          await apiClient.jobStarted({
+          const started = await apiClient.jobStarted({
             job_id: String(job.id),
             worker_id: config.workerId,
             attempt
           });
+          jobContext = parseJobStartedResponse(started);
+          if (!jobContext) {
+            log.warn('job start response missing job context', { jobId: job.id, jobType });
+          }
         } catch (reportErr) {
           log.warn('job start report failed', {
             jobId: job.id,
@@ -66,12 +79,33 @@ export function createQueueWorker(params: {
       try {
         const result = await executeJob(job, {
           workerId: config.workerId,
-          timeoutMs: config.jobTimeoutMs
+          jobId: String(job.id ?? ''),
+          attempt,
+          config,
+          jobContext,
+          rateLimiter,
+          log
         });
         if (isProductionJob) {
           // Production processors return a WorkerResultInput payload which is
           // submitted to the control plane before the queue job is marked done.
-          await apiClient.submitResult(result as WorkerResultInput);
+          try {
+            await apiClient.submitResult(result as WorkerResultInput);
+          } catch (submitErr) {
+            // Deterministic 4xx rejections (forged/invalid results, terminal
+            // job conflicts) must not be retried in a loop.
+            if (
+              submitErr instanceof WorkerApiError &&
+              submitErr.status >= 400 &&
+              submitErr.status < 500 &&
+              submitErr.status !== 429
+            ) {
+              throw new UnrecoverableError(
+                `RESULT_REJECTED:${submitErr.code}: ${submitErr.message.slice(0, 1600)}`
+              );
+            }
+            throw submitErr;
+          }
         }
         log.info('job completed', {
           jobId: job.id,

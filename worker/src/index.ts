@@ -1,3 +1,4 @@
+import './alias';
 import os from 'node:os';
 import IORedis from 'ioredis';
 import type { Worker } from 'bullmq';
@@ -7,6 +8,16 @@ import { loadConfig, type WorkerConfig } from './config';
 import { startHeartbeatLoop, type HeartbeatLoop } from './heartbeat';
 import { createLogger, serializeError, type Logger } from './logger';
 import { createQueueWorker } from './queue';
+import { createProviderRateLimiter } from './rate-limiter';
+
+const SUPPORTED_JOB_TYPES = [
+  TEST_JOB_TYPE,
+  'provider_price_collection',
+  'provider_page_collection',
+  'model_metadata_collection',
+  'source_snapshot_creation',
+  'manual_collection'
+];
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => {
@@ -109,8 +120,8 @@ async function main(): Promise<void> {
         pid: process.pid,
         version: WORKER_VERSION,
         capabilities: {
-          jobTypes: [TEST_JOB_TYPE],
-          phase: 2,
+          jobTypes: SUPPORTED_JOB_TYPES,
+          phase: 3,
           supportsControlPlaneReporting: true
         },
         concurrency: config.concurrency,
@@ -142,11 +153,17 @@ async function main(): Promise<void> {
     getStatus: () => status
   });
 
+  const rateLimiter = createProviderRateLimiter({
+    redis: connection,
+    maxConcurrentPerProvider: config.providerLimit,
+    log
+  });
   const worker: Worker = createQueueWorker({
     config,
     connection,
     log,
     apiClient,
+    rateLimiter,
     onJobStart: () => {
       activeJobs += 1;
     },

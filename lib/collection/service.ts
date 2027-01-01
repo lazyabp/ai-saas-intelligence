@@ -1,23 +1,17 @@
-import { and, desc, eq, isNull } from 'drizzle-orm';
-import { revalidatePath } from 'next/cache';
+import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/drizzle';
 import {
-  aiChangeCandidates,
   aiCollectionRuns,
-  aiModels,
   aiPriceSnapshots,
   aiPriceSources,
-  aiPriceVersions,
   aiSuppliers
 } from '@/lib/db/intelligence-schema';
 import { IntelligenceError } from '@/lib/intelligence/service';
-import { conditionsDigest } from '@/lib/pricing/conditions';
-import { Decimal } from '@/lib/pricing/decimal';
 import { CollectionFetchError, assertAllowedOfficialUrl, fetchOfficialSource } from './fetcher';
 import { getParser } from './parsers';
+import { persistParsedCandidates, safeRevalidate } from './persistence';
 import { COLLECTION_SUPPLIER_SLUGS, type CollectionRunResult } from './types';
-import { candidateHashOf } from './validation';
 
 export const collectionRunInputSchema = z.object({
   supplierSlug: z.enum(COLLECTION_SUPPLIER_SLUGS),
@@ -29,15 +23,6 @@ export const collectionRunInputSchema = z.object({
 });
 
 export type CollectionRunInput = z.infer<typeof collectionRunInputSchema>;
-
-function safeRevalidate() {
-  try {
-    revalidatePath('/admin/monitoring');
-    revalidatePath('/admin/reviews');
-  } catch {
-    // Outside Next.js request context.
-  }
-}
 
 async function resolveSupplierAndSource(input: CollectionRunInput) {
   const [supplier] = await db
@@ -205,99 +190,14 @@ export async function runCollection(
     .set({ parseStatus: 'parsed', parseError: null })
     .where(eq(aiPriceSnapshots.id, snapshot.id));
 
-  const models = await db
-    .select({
-      id: aiModels.id,
-      modelId: aiModels.modelId,
-      slug: aiModels.slug
-    })
-    .from(aiModels)
-    .where(eq(aiModels.supplierId, supplier.id));
-  const modelByKey = new Map<string, (typeof models)[number]>();
-  for (const model of models) {
-    modelByKey.set(model.modelId.toLowerCase(), model);
-    modelByKey.set(model.slug.toLowerCase(), model);
-  }
-
-  const pendingCandidates = await db
-    .select({ candidateHash: aiChangeCandidates.candidateHash })
-    .from(aiChangeCandidates)
-    .where(
-      and(
-        eq(aiChangeCandidates.sourceId, source.id),
-        eq(aiChangeCandidates.status, 'pending')
-      )
-    );
-  const pendingHashes = new Set(pendingCandidates.map((c) => c.candidateHash));
-  const warnings = [...parsed.warnings];
-  let candidatesCreated = 0;
-  let skippedDuplicates = 0;
-
-  for (const candidate of parsed.candidates) {
-    const hash = candidateHashOf(candidate);
-    if (pendingHashes.has(hash)) {
-      skippedDuplicates += 1;
-      continue;
-    }
-    const model = modelByKey.get(candidate.rawModelId.toLowerCase());
-    if (!model) {
-      warnings.push(`Unlinked raw model ${candidate.rawModelId}; administrator must map before approval`);
-    }
-    const digest = conditionsDigest(candidate.conditions);
-    let changeType: 'new' | 'price_changed' = 'new';
-
-    if (model) {
-      const [current] = await db
-        .select()
-        .from(aiPriceVersions)
-        .where(
-          and(
-            eq(aiPriceVersions.modelId, model.id),
-            eq(aiPriceVersions.rateType, candidate.rateType),
-            eq(aiPriceVersions.conditionsDigest, digest),
-            eq(aiPriceVersions.publicationStatus, 'published'),
-            isNull(aiPriceVersions.effectiveTo)
-          )
-        )
-        .limit(1);
-      if (current) {
-        const same =
-          current.currency === candidate.currency &&
-          current.billingUnit === candidate.billingUnit &&
-          Decimal.from(current.amount).compare(Decimal.from(candidate.amount)) === 0 &&
-          Decimal.from(current.unitQuantity).compare(Decimal.from(candidate.unitQuantity)) === 0;
-        if (same) {
-          // Page hash or surrounding text changed, but this price did not.
-          skippedDuplicates += 1;
-          continue;
-        }
-        changeType = 'price_changed';
-      }
-    }
-
-    try {
-      await db.insert(aiChangeCandidates).values({
-        supplierId: supplier.id,
-        modelId: model?.id ?? null,
-        sourceId: source.id,
-        snapshotId: snapshot.id,
-        collectionRunId: run.id,
-        proposedPrice: candidate,
-        candidateHash: hash,
-        changeType,
-        status: 'pending'
-      });
-      pendingHashes.add(hash);
-      candidatesCreated += 1;
-    } catch (err) {
-      // Database-level deduplication protects concurrent runs.
-      if ((err as { code?: string })?.code === '23505') {
-        skippedDuplicates += 1;
-        continue;
-      }
-      throw err;
-    }
-  }
+  const { candidatesCreated, skippedDuplicates, warnings } = await persistParsedCandidates(db, {
+    supplierId: supplier.id,
+    sourceId: source.id,
+    snapshotId: snapshot.id,
+    collectionRunId: run.id,
+    candidates: parsed.candidates,
+    initialWarnings: parsed.warnings
+  });
 
   await db
     .update(aiCollectionRuns)

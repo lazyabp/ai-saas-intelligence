@@ -3,12 +3,22 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/drizzle';
 import {
+  aiCollectionRuns,
+  aiPriceSnapshots,
   aiPriceSources,
   aiSuppliers
 } from '@/lib/db/intelligence-schema';
 import { collectionJobLogs, collectionJobs, workerInstances } from '@/lib/db/worker-schema';
 import { CollectionFetchError, assertAllowedOfficialUrl } from '@/lib/collection/fetcher';
 import { getParser } from '@/lib/collection/parsers';
+import {
+  CANDIDATE_PERSISTING_JOB_TYPES,
+  RUN_TRACKED_JOB_TYPES,
+  persistParsedCandidates,
+  safeRevalidate,
+  startCollectionRunForJob
+} from '@/lib/collection/persistence';
+import type { ParsedPriceCandidate } from '@/lib/collection/types';
 import { contentHashOf, parsedCandidateSchema } from '@/lib/collection/validation';
 import { IntelligenceError } from '@/lib/intelligence/service';
 import { officialUrlSchema } from '@/lib/intelligence/validation';
@@ -24,9 +34,9 @@ import {
 import { writeJobLog } from './service';
 
 // Worker ingestion service: validates untrusted worker submissions before any
-// state change. Phase 2 intentionally persists only job state + audit logs;
-// snapshot/candidate/run persistence is handled by Phase 3/4 ingestion hooks.
-// Price publication is NEVER reachable from this module.
+// state change. Validated results persist snapshot + pending change candidates
+// + collection run lifecycle state; price publication is NEVER reachable from
+// this module (ai_price_versions is untouched; candidates stay pending).
 
 const MAX_SNAPSHOT_BYTES = 2_500_000;
 const MAX_STRUCTURED_DATA_BYTES = 500_000;
@@ -34,6 +44,7 @@ const DEFAULT_CLOCK_SKEW_MS = 10 * 60_000;
 
 type JobRow = typeof collectionJobs.$inferSelect;
 type SupplierRow = typeof aiSuppliers.$inferSelect;
+type SourceRow = typeof aiPriceSources.$inferSelect;
 
 function clockSkewMs(): number {
   const raw = Number(process.env.WORKER_RESULT_CLOCK_SKEW_MS);
@@ -107,7 +118,9 @@ type WorkerJobView = {
   jobType: string;
   status: string;
   supplierId: number;
+  supplierSlug: string | null;
   sourceId: number | null;
+  sourceUrl: string | null;
   modelId: number | null;
   attemptCount: number;
   maxAttempts: number;
@@ -118,7 +131,7 @@ type WorkerJobView = {
   errorMessage: string | null;
 };
 
-function workerJobView(row: JobRow): WorkerJobView {
+function workerJobViewBase(row: JobRow): Omit<WorkerJobView, 'supplierSlug' | 'sourceUrl'> {
   return {
     id: row.id,
     jobType: row.jobType,
@@ -133,6 +146,28 @@ function workerJobView(row: JobRow): WorkerJobView {
     collectionRunId: row.collectionRunId,
     errorCode: row.errorCode,
     errorMessage: row.errorMessage
+  };
+}
+
+async function buildWorkerJobView(row: JobRow): Promise<WorkerJobView> {
+  const [supplier] = await db
+    .select({ slug: aiSuppliers.slug })
+    .from(aiSuppliers)
+    .where(eq(aiSuppliers.id, row.supplierId))
+    .limit(1);
+  let sourceUrl: string | null = null;
+  if (row.sourceId) {
+    const [source] = await db
+      .select({ url: aiPriceSources.url })
+      .from(aiPriceSources)
+      .where(eq(aiPriceSources.id, row.sourceId))
+      .limit(1);
+    sourceUrl = source?.url ?? null;
+  }
+  return {
+    ...workerJobViewBase(row),
+    supplierSlug: supplier?.slug ?? null,
+    sourceUrl
   };
 }
 
@@ -350,44 +385,87 @@ export async function recordJobStarted(input: WorkerJobStartedInput) {
   }
 
   const attempt = input.attempt ?? Math.max(1, job.attemptCount || 1);
-  if (
-    job.status === 'active' &&
-    job.workerId === input.worker_id &&
-    attempt <= job.attemptCount
-  ) {
-    return { job: workerJobView(job), duplicate: true };
-  }
 
-  const now = new Date();
-  const [updated] = await db
-    .update(collectionJobs)
-    .set({
-      status: 'active',
-      workerId: input.worker_id,
-      attemptCount: sql`greatest(${collectionJobs.attemptCount}, ${attempt})`,
-      startedAt: now,
-      finishedAt: null,
-      errorCode: null,
-      errorMessage: null,
-      updatedAt: now
-    })
-    .where(eq(collectionJobs.id, job.id))
-    .returning();
-  await writeJobLog({
-    jobId: job.id,
-    attempt,
-    stage: 'started',
-    level: 'info',
-    message: `Job ${job.id} started by worker ${input.worker_id}`,
-    metadata: {
-      attempt,
-      jobType: job.jobType,
-      jobReference: String(input.job_id),
-      bullJobId: job.bullJobId
-    },
-    workerId: input.worker_id
+  const started = await db.transaction(async (tx) => {
+    const [locked] = await tx
+      .select()
+      .from(collectionJobs)
+      .where(eq(collectionJobs.id, job.id))
+      .limit(1)
+      .for('update');
+    if (!locked) {
+      throw new IntelligenceError(404, 'JOB_NOT_FOUND', `Job ${job.id} was not found.`);
+    }
+    if (locked.status === 'cancelled') {
+      throw new IntelligenceError(409, 'JOB_CANCELLED', `Job ${locked.id} is cancelled.`);
+    }
+    if (['completed', 'failed', 'dead_letter'].includes(locked.status)) {
+      throw new IntelligenceError(
+        409,
+        'JOB_ALREADY_FINALIZED',
+        `Job ${locked.id} is already ${locked.status}.`
+      );
+    }
+    if (
+      locked.status === 'active' &&
+      locked.workerId === input.worker_id &&
+      attempt <= locked.attemptCount
+    ) {
+      return { duplicate: true as const, row: locked };
+    }
+
+    let runId = locked.collectionRunId ?? null;
+    if (RUN_TRACKED_JOB_TYPES.has(locked.jobType) && locked.sourceId) {
+      // Serialize run creation per source to protect the active-run partial
+      // unique index; a stale running run is superseded by a new attempt.
+      await tx
+        .select({ id: aiPriceSources.id })
+        .from(aiPriceSources)
+        .where(eq(aiPriceSources.id, locked.sourceId))
+        .limit(1)
+        .for('update');
+      runId = await startCollectionRunForJob(tx, {
+        jobType: locked.jobType,
+        supplierId: locked.supplierId,
+        sourceId: locked.sourceId
+      });
+    }
+
+    const now = new Date();
+    const [updated] = await tx
+      .update(collectionJobs)
+      .set({
+        status: 'active',
+        workerId: input.worker_id,
+        attemptCount: sql`greatest(${collectionJobs.attemptCount}, ${attempt})`,
+        collectionRunId: runId,
+        startedAt: now,
+        finishedAt: null,
+        errorCode: null,
+        errorMessage: null,
+        updatedAt: now
+      })
+      .where(eq(collectionJobs.id, locked.id))
+      .returning();
+    await tx.insert(collectionJobLogs).values({
+      jobId: locked.id,
+      attempt: intervalMs(attempt),
+      stage: 'started',
+      level: 'info',
+      message: `Job ${locked.id} started by worker ${input.worker_id}`,
+      metadata: {
+        attempt,
+        jobType: locked.jobType,
+        jobReference: String(input.job_id),
+        bullJobId: locked.bullJobId,
+        collectionRunId: runId
+      } as Record<string, unknown>,
+      workerId: input.worker_id
+    });
+    return { duplicate: false as const, row: updated ?? locked };
   });
-  return { job: workerJobView(updated ?? job), duplicate: false };
+
+  return { job: await buildWorkerJobView(started.row), duplicate: started.duplicate };
 }
 
 // --- Result ingestion ---
@@ -437,7 +515,7 @@ export async function ingestWorkerResult(input: WorkerResultInput) {
       return {
         accepted: true,
         duplicate: true,
-        job: workerJobView(job),
+        job: await buildWorkerJobView(job),
         validation: {
           status: latest?.metadata?.validationStatus ?? null,
           parserName: latest?.metadata?.parserName ?? null,
@@ -487,9 +565,10 @@ export async function ingestWorkerResult(input: WorkerResultInput) {
       sourceUrl: input.source_url.slice(0, 500)
     });
   }
+  let sourceRow: SourceRow | null = null;
   if (job.sourceId) {
     const [source] = await db
-      .select({ url: aiPriceSources.url })
+      .select()
       .from(aiPriceSources)
       .where(eq(aiPriceSources.id, job.sourceId))
       .limit(1);
@@ -502,6 +581,7 @@ export async function ingestWorkerResult(input: WorkerResultInput) {
         `Configured source ${job.sourceId} no longer exists.`
       );
     } else {
+      sourceRow = source;
       try {
         assertAllowedOfficialUrl(source.url, input.provider_slug);
       } catch (err) {
@@ -748,7 +828,8 @@ export async function ingestWorkerResult(input: WorkerResultInput) {
       if (previousHash && previousHash === normalizedHash) {
         return {
           duplicate: true,
-          job: locked
+          job: locked,
+          persisted: 'job_state_and_log_only'
         } as const;
       }
       throw new IntelligenceError(
@@ -759,12 +840,164 @@ export async function ingestWorkerResult(input: WorkerResultInput) {
     }
 
     const finishedAt = new Date();
+    let runId = locked.collectionRunId ?? null;
+    let snapshotId: number | null = null;
+    let candidatesCreated = 0;
+    let skippedDuplicates = 0;
+    let contentChanged = false;
+    let persistenceWarnings: string[] = [];
+    let persisted = 'job_state_and_log_only';
+
+    if (sourceRow) {
+      // Serialize run creation per source (protects the active-run partial
+      // unique index against concurrent jobs on the same source).
+      await tx
+        .select({ id: aiPriceSources.id })
+        .from(aiPriceSources)
+        .where(eq(aiPriceSources.id, sourceRow.id))
+        .limit(1)
+        .for('update');
+      if (runId) {
+        const [existingRun] = await tx
+          .select({ id: aiCollectionRuns.id })
+          .from(aiCollectionRuns)
+          .where(eq(aiCollectionRuns.id, runId))
+          .limit(1)
+          .for('update');
+        if (!existingRun) runId = null;
+      }
+      if (!runId) {
+        runId = await startCollectionRunForJob(tx, {
+          jobType: locked.jobType,
+          supplierId: supplier.id,
+          sourceId: sourceRow.id
+        });
+      }
+
+      const [previousSnapshot] = await tx
+        .select({ contentHash: aiPriceSnapshots.contentHash })
+        .from(aiPriceSnapshots)
+        .where(eq(aiPriceSnapshots.sourceId, sourceRow.id))
+        .orderBy(desc(aiPriceSnapshots.fetchedAt), desc(aiPriceSnapshots.id))
+        .limit(1);
+      contentChanged = previousSnapshot?.contentHash !== normalizedHash;
+
+      if (input.snapshot) {
+        const parseStatus =
+          input.validation_status === 'valid'
+            ? 'parsed'
+            : input.validation_status === 'invalid'
+              ? 'failed'
+              : 'skipped';
+        const parseError =
+          parseStatus === 'failed'
+            ? (input.error?.message ?? 'Worker reported an invalid parse result.').slice(0, 2000)
+            : null;
+        const [existingSnapshot] = await tx
+          .select({ id: aiPriceSnapshots.id, parseStatus: aiPriceSnapshots.parseStatus })
+          .from(aiPriceSnapshots)
+          .where(
+            and(
+              eq(aiPriceSnapshots.collectionRunId, runId),
+              eq(aiPriceSnapshots.contentHash, normalizedHash)
+            )
+          )
+          .limit(1);
+        if (existingSnapshot) {
+          snapshotId = existingSnapshot.id;
+          if (existingSnapshot.parseStatus !== parseStatus) {
+            // Snapshot trigger permits updating only parse_status/parse_error.
+            await tx
+              .update(aiPriceSnapshots)
+              .set({ parseStatus, parseError })
+              .where(eq(aiPriceSnapshots.id, existingSnapshot.id));
+          }
+        } else {
+          const [insertedSnapshot] = await tx
+            .insert(aiPriceSnapshots)
+            .values({
+              sourceId: sourceRow.id,
+              collectionRunId: runId,
+              contentHash: normalizedHash,
+              rawContent: input.snapshot.rawContent,
+              contentType: input.snapshot.contentType ?? null,
+              httpStatus: input.http_status,
+              byteSize:
+                snapshotByteSize ?? Buffer.byteLength(input.snapshot.rawContent, 'utf8'),
+              fetchedAt: collectedAt,
+              parserName,
+              parserVersion,
+              parseStatus,
+              parseError
+            })
+            .returning({ id: aiPriceSnapshots.id });
+          snapshotId = insertedSnapshot.id;
+        }
+      }
+
+      if (
+        snapshotId &&
+        successfulResult &&
+        CANDIDATE_PERSISTING_JOB_TYPES.has(locked.jobType)
+      ) {
+        const candidateList = Array.isArray(structured.candidates)
+          ? (structured.candidates as ParsedPriceCandidate[])
+          : [];
+        const persistedCandidates = await persistParsedCandidates(tx, {
+          supplierId: supplier.id,
+          sourceId: sourceRow.id,
+          snapshotId,
+          collectionRunId: runId,
+          candidates: candidateList,
+          initialWarnings: Array.isArray(structured.warnings)
+            ? (structured.warnings as string[])
+            : []
+        });
+        candidatesCreated = persistedCandidates.candidatesCreated;
+        skippedDuplicates = persistedCandidates.skippedDuplicates;
+        persistenceWarnings = persistedCandidates.warnings;
+      }
+
+      await tx
+        .update(aiCollectionRuns)
+        .set({
+          status: successfulResult ? 'completed' : 'failed',
+          contentHash: normalizedHash,
+          contentChanged,
+          candidatesCreated,
+          errorMessage: successfulResult
+            ? null
+            : `${outcomeErrorCode ?? 'VALIDATION_FAILED'}: ${
+                outcomeErrorMessage ?? 'Worker reported an invalid result.'
+              }`.slice(0, 2000),
+          finishedAt
+        })
+        .where(eq(aiCollectionRuns.id, runId));
+      await tx
+        .update(aiPriceSources)
+        .set({ lastFetchedAt: collectedAt })
+        .where(eq(aiPriceSources.id, sourceRow.id));
+
+      persisted = snapshotId ? 'snapshot_run_candidates' : 'run_only_no_snapshot';
+    }
+
+    resultMetadata.collectionRunId = runId;
+    resultMetadata.snapshotId = snapshotId;
+    resultMetadata.contentChanged = contentChanged;
+    resultMetadata.candidatesCreated = candidatesCreated;
+    resultMetadata.skippedDuplicates = skippedDuplicates;
+    resultMetadata.persisted = persisted;
+    if (persistenceWarnings.length > 0) {
+      resultMetadata.persistenceWarnings = persistenceWarnings.slice(0, 50);
+    }
+
     const [updated] = await tx
       .update(collectionJobs)
       .set({
         status: outcomeStatus,
         workerId: input.worker_id,
         attemptCount: sql`greatest(${collectionJobs.attemptCount}, ${attempt})`,
+        collectionRunId: runId ?? locked.collectionRunId,
         finishedAt,
         errorCode: outcomeErrorCode,
         errorMessage: outcomeErrorMessage,
@@ -783,7 +1016,7 @@ export async function ingestWorkerResult(input: WorkerResultInput) {
       metadata: resultMetadata as Record<string, unknown>,
       workerId: input.worker_id
     });
-    return { duplicate: false, job: updated ?? locked } as const;
+    return { duplicate: false, job: updated ?? locked, persisted } as const;
   });
 
   if (finalized.duplicate) {
@@ -791,7 +1024,7 @@ export async function ingestWorkerResult(input: WorkerResultInput) {
     return {
       accepted: true,
       duplicate: true,
-      job: workerJobView(finalized.job),
+      job: await buildWorkerJobView(finalized.job),
       validation: {
         status: latest?.metadata?.validationStatus ?? null,
         parserName: latest?.metadata?.parserName ?? null,
@@ -799,11 +1032,14 @@ export async function ingestWorkerResult(input: WorkerResultInput) {
       }
     };
   }
+  if (finalized.persisted !== 'job_state_and_log_only') {
+    safeRevalidate();
+  }
 
   return {
     accepted: true,
     duplicate: false,
-    job: workerJobView(finalized.job),
+    job: await buildWorkerJobView(finalized.job),
     validation: {
       status: input.validation_status,
       parserName,
@@ -836,7 +1072,7 @@ export async function recordJobFailure(input: WorkerFailureInput) {
   const errorCode = input.error_code.slice(0, 64);
   const errorMessage = input.error_message.slice(0, 2000);
 
-  return db.transaction(async (tx) => {
+  const outcome = await db.transaction(async (tx) => {
     const [locked] = await tx
       .select()
       .from(collectionJobs)
@@ -857,7 +1093,7 @@ export async function recordJobFailure(input: WorkerFailureInput) {
           terminal: true,
           willRetry: false,
           status: locked.status,
-          job: workerJobView(locked)
+          row: locked
         };
       }
       throw new IntelligenceError(
@@ -908,7 +1144,16 @@ export async function recordJobFailure(input: WorkerFailureInput) {
       terminal: !willRetry,
       willRetry,
       status: terminalStatus,
-      job: workerJobView(updated ?? locked)
+      row: updated ?? locked
     };
   });
+
+  return {
+    accepted: outcome.accepted,
+    duplicate: outcome.duplicate,
+    terminal: outcome.terminal,
+    willRetry: outcome.willRetry,
+    status: outcome.status,
+    job: await buildWorkerJobView(outcome.row)
+  };
 }
