@@ -6,9 +6,14 @@ import {
   type ProviderAdapter
 } from '../../../lib/collection/adapters';
 import { CollectionFetchError } from '../../../lib/collection/fetcher';
-import type { CollectionSupplierSlug } from '../../../lib/collection/types';
+import { DEFAULT_OFFICIAL_PRICING_URLS, getParser } from '../../../lib/collection/parsers';
+import {
+  COLLECTION_SUPPLIER_SLUGS,
+  type CollectionSupplierSlug
+} from '../../../lib/collection/types';
+import { contentHashOf } from '../../../lib/collection/validation';
 import type { WorkerResultInput } from '../../../lib/jobs/contracts';
-import type { WorkerJobContext } from '../api-client';
+import type { WorkerApiClient, WorkerJobContext } from '../api-client';
 import type { WorkerConfig } from '../config';
 import type { Logger } from '../logger';
 import type { ProviderRateLimiter } from '../rate-limiter';
@@ -20,6 +25,7 @@ export type ProcessorContext = {
   config: WorkerConfig;
   jobContext: WorkerJobContext | null;
   rateLimiter: ProviderRateLimiter;
+  apiClient: WorkerApiClient;
   log: Logger;
 };
 
@@ -114,6 +120,7 @@ export async function collectPricingWorkerResult(params: {
   adapter: ProviderAdapter;
   target: CollectionTarget;
   structuredMode: 'candidates' | 'models';
+  candidateIndexes?: number[];
 }): Promise<WorkerResultInput> {
   const { ctx, adapter, target, structuredMode } = params;
   const release = await ctx.rateLimiter.acquire(adapter.providerSlug);
@@ -126,11 +133,31 @@ export async function collectPricingWorkerResult(params: {
     await release();
   }
 
-  const warnings = sanitizeWarnings(result.warnings);
+  const extraWarnings: string[] = [];
+  let candidates = result.candidates;
+  let rawModelIds = result.rawModelIds;
+  if (Array.isArray(params.candidateIndexes)) {
+    const selected = [];
+    const seen = new Set<number>();
+    for (const idx of params.candidateIndexes) {
+      if (!Number.isInteger(idx) || idx < 0 || idx >= result.candidates.length) {
+        extraWarnings.push(
+          `Candidate index ${idx} is out of range (parsed ${result.candidates.length} candidates)`
+        );
+        continue;
+      }
+      if (seen.has(idx)) continue;
+      seen.add(idx);
+      selected.push(result.candidates[idx]);
+    }
+    candidates = selected;
+    rawModelIds = [...new Set(selected.map((candidate) => candidate.rawModelId))];
+  }
+  const warnings = sanitizeWarnings([...result.warnings, ...extraWarnings]);
   let structuredData: Record<string, unknown>;
   if (structuredMode === 'models') {
     const byModel = new Map<string, { rawModelId: string; rawModelName?: string; sourceUrl: string }>();
-    for (const candidate of result.candidates) {
+    for (const candidate of candidates) {
       const existing = byModel.get(candidate.rawModelId);
       if (!existing) {
         byModel.set(candidate.rawModelId, {
@@ -148,8 +175,8 @@ export async function collectPricingWorkerResult(params: {
     };
   } else {
     structuredData = {
-      candidates: result.candidates,
-      rawModelIds: result.rawModelIds.map((id) => id.slice(0, 160)).slice(0, 500),
+      candidates,
+      rawModelIds: rawModelIds.map((id) => id.slice(0, 160)).slice(0, 500),
       warnings
     };
   }
@@ -262,4 +289,108 @@ export async function collectSourceSnapshotWorkerResult(params: {
 
 export function adapterForSlug(slug: CollectionSupplierSlug): ProviderAdapter {
   return getAdapter(slug);
+}
+
+// Price change detection jobs run without database access, so the worker
+// submits freshly parsed amounts as change entries and the control plane
+// compares them against current published prices before creating candidates.
+// `previousAmount` is intentionally omitted by the worker (never invented).
+export async function collectPriceChangeDetectionWorkerResult(params: {
+  ctx: ProcessorContext;
+  adapter: ProviderAdapter;
+  target: CollectionTarget;
+}): Promise<WorkerResultInput> {
+  const { ctx, adapter, target } = params;
+  const release = await ctx.rateLimiter.acquire(adapter.providerSlug);
+  let result;
+  try {
+    result = await adapter.collectPricing(adapterFetchOptions(ctx, target.sourceUrl));
+  } catch (err) {
+    throw fetchErrorToThrow(err);
+  } finally {
+    await release();
+  }
+  const failed = result.status === 'failed';
+  const changes = result.candidates.slice(0, 500).map((candidate) => ({
+    rawModelId: candidate.rawModelId,
+    rateType: candidate.rateType,
+    newAmount: candidate.amount,
+    currency: candidate.currency,
+    billingUnit: candidate.billingUnit,
+    unitQuantity: candidate.unitQuantity,
+    conditions: candidate.conditions,
+    sourceUrl: candidate.sourceUrl
+  }));
+  const structuredData = {
+    changes,
+    warnings: sanitizeWarnings(result.warnings)
+  };
+  const input: WorkerResultInput = {
+    job_id: ctx.jobId,
+    worker_id: ctx.workerId,
+    provider_slug: adapter.providerSlug,
+    source_url: result.fetch.finalUrl,
+    collected_at: result.fetch.fetchedAt.toISOString(),
+    http_status: result.fetch.httpStatus,
+    content_hash: result.fetch.contentHash,
+    parser_version: `${result.parserName}@${result.parserVersion}`,
+    structured_data: structuredData,
+    validation_status: failed ? 'invalid' : 'valid',
+    attempt: ctx.attempt,
+    snapshot: snapshotPayload(result.fetch),
+    ...(failed
+      ? {
+          error: {
+            code: 'PARSE_ERROR',
+            message: (result.parseError ?? 'Parser failed to extract pricing data').slice(0, 2000)
+          }
+        }
+      : {})
+  };
+  return input;
+}
+
+// Builds a schema-compatible worker result for operational jobs
+// (monitoring_check / failed_job_recovery) that do not fetch a pricing page.
+// Uses the job context provider + parser version so control-plane validation
+// stays strict without inventing pricing data.
+export function buildOperationalWorkerResult(params: {
+  ctx: ProcessorContext;
+  structuredData: Record<string, unknown>;
+  validationStatus?: 'valid' | 'invalid' | 'skipped';
+  error?: { code: string; message: string };
+  sourceUrl?: string | null;
+}): WorkerResultInput {
+  const { ctx, structuredData } = params;
+  const slug = (ctx.jobContext?.supplierSlug ?? null) as CollectionSupplierSlug | null;
+  if (!slug || !(COLLECTION_SUPPLIER_SLUGS as readonly string[]).includes(slug)) {
+    throw new UnrecoverableError(
+      'JOB_CONTEXT_UNAVAILABLE: operational job requires a collection provider supplier context'
+    );
+  }
+  const parser = getParser(slug);
+  const sourceUrl =
+    params.sourceUrl ?? ctx.jobContext?.sourceUrl ?? DEFAULT_OFFICIAL_PRICING_URLS[slug];
+  const contentHash = contentHashOf(JSON.stringify(structuredData));
+  return {
+    job_id: ctx.jobId,
+    worker_id: ctx.workerId,
+    provider_slug: slug,
+    source_url: sourceUrl,
+    collected_at: new Date().toISOString(),
+    http_status: 200,
+    content_hash: contentHash,
+    parser_version: `${parser.name}@${parser.version}`,
+    structured_data: structuredData,
+    validation_status: params.validationStatus ?? 'valid',
+    attempt: ctx.attempt,
+    ...(params.error
+      ? {
+          error: {
+            code: params.error.code.slice(0, 64),
+            message: params.error.message.slice(0, 2000)
+          }
+        }
+      : {})
+  };
 }

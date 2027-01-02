@@ -5,6 +5,7 @@ import { aiSuppliers } from '@/lib/db/intelligence-schema';
 import { collectionJobLogs, collectionJobs } from '@/lib/db/worker-schema';
 import { JOB_STATUSES } from './contracts';
 import { getQueueHealth } from './queue';
+import { countStaleRuns } from './recovery';
 import { serializeJob } from './service';
 import { getWorkerHealth } from './worker-registry';
 
@@ -90,11 +91,12 @@ async function getResultLogMetrics() {
 
 export async function getMonitoringOverview() {
   const now = new Date();
-  const [workerHealth, queue, jobMetrics, logMetrics] = await Promise.all([
+  const [workerHealth, queue, jobMetrics, logMetrics, runMetrics] = await Promise.all([
     getWorkerHealth(now),
     getQueueHealth(),
     getJobMetrics(now),
-    getResultLogMetrics()
+    getResultLogMetrics(),
+    countStaleRuns(now)
   ]);
 
   const terminal = jobMetrics.completed + jobMetrics.failed + jobMetrics.deadLetter;
@@ -113,6 +115,7 @@ export async function getMonitoringOverview() {
     workers: workerHealth.summary,
     queue,
     jobs: jobMetrics,
+    runs: runMetrics,
     rates: {
       providerSuccessRate: roundRate(providerSuccessRate),
       parserFailureRate: roundRate(parserFailureRate),

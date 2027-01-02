@@ -17,6 +17,11 @@ import {
   updateSupplier
 } from '@/lib/intelligence/service';
 import { firstZodError } from '@/lib/intelligence/validation';
+import {
+  cancelCapturedScheduleJobs,
+  captureSourceScheduleJobs,
+  resyncSourceScheduleSafe
+} from '@/lib/jobs/scheduler';
 
 function splitLines(value: FormDataEntryValue | null): string[] {
   return String(value ?? '')
@@ -178,6 +183,10 @@ export const saveSourceAction = validatedActionWithAdmin(
       const saved = payload.id
         ? await updateSource(Number(payload.id), payload)
         : await createSource(payload);
+      await resyncSourceScheduleSafe(
+        saved.id,
+        payload.id ? 'source_updated' : 'source_created'
+      );
       return { success: 'Official source saved.', id: saved.id };
     } catch (err) {
       return actionError(err);
@@ -189,7 +198,12 @@ export const deleteSourceAction = validatedActionWithAdmin(
   z.any(),
   async (_data, formData) => {
     try {
-      await deleteSource(Number(formData.get('id')));
+      const id = Number(formData.get('id'));
+      const pendingScheduleRefs = await captureSourceScheduleJobs(id);
+      await deleteSource(id);
+      if (pendingScheduleRefs.length > 0) {
+        await cancelCapturedScheduleJobs(pendingScheduleRefs, 'SOURCE_DELETED');
+      }
       return { success: 'Source deleted.' };
     } catch (err) {
       return actionError(err);

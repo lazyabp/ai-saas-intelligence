@@ -16,7 +16,12 @@ const SUPPORTED_JOB_TYPES = [
   'provider_page_collection',
   'model_metadata_collection',
   'source_snapshot_creation',
-  'manual_collection'
+  'manual_collection',
+  'scheduled_collection',
+  'price_change_detection',
+  'candidate_validation',
+  'monitoring_check',
+  'failed_job_recovery'
 ];
 
 function delay(ms: number): Promise<void> {
@@ -121,7 +126,7 @@ async function main(): Promise<void> {
         version: WORKER_VERSION,
         capabilities: {
           jobTypes: SUPPORTED_JOB_TYPES,
-          phase: 3,
+          phase: 4,
           supportsControlPlaneReporting: true
         },
         concurrency: config.concurrency,

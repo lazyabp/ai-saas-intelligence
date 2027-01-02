@@ -30,6 +30,7 @@ export type WorkerApiClient = {
   jobStarted: (input: WorkerJobStartedInput) => Promise<unknown>;
   submitResult: (input: WorkerResultInput) => Promise<unknown>;
   submitFailure: (input: WorkerFailureInput) => Promise<unknown>;
+  runRecovery: (input: { scope?: 'stalled' | 'stale_runs' | 'all' }) => Promise<unknown>;
 };
 
 export class WorkerApiError extends Error {
@@ -120,7 +121,9 @@ export function createWorkerApiClient(config: WorkerConfig, log: Logger): Worker
     submitResult: (input) =>
       request(config, 'POST', '/api/internal/workers/results', input, 10000),
     submitFailure: (input) =>
-      request(config, 'POST', '/api/internal/workers/failures', input, 3000)
+      request(config, 'POST', '/api/internal/workers/failures', input, 3000),
+    runRecovery: (input) =>
+      request(config, 'POST', '/api/internal/workers/recovery', input, 10000)
   };
 }
 

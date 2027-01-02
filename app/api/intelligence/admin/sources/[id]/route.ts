@@ -2,6 +2,11 @@ import { deleteSource, updateSource } from '@/lib/intelligence/service';
 import { getSourceById } from '@/lib/intelligence/queries';
 import { IntelligenceError } from '@/lib/intelligence/service';
 import {
+  cancelCapturedScheduleJobs,
+  captureSourceScheduleJobs,
+  resyncSourceScheduleSafe
+} from '@/lib/jobs/scheduler';
+import {
   jsonError,
   jsonOk,
   parseId,
@@ -25,7 +30,10 @@ export async function GET(_request: Request, { params }: Ctx) {
 export async function PATCH(request: Request, { params }: Ctx) {
   try {
     await requireAdminApi();
-    return jsonOk(await updateSource(parseId((await params).id), await parseJsonBody(request)));
+    const id = parseId((await params).id);
+    const updated = await updateSource(id, await parseJsonBody(request));
+    await resyncSourceScheduleSafe(id, 'source_updated');
+    return jsonOk(updated);
   } catch (err) {
     return jsonError(err);
   }
@@ -34,7 +42,13 @@ export async function PATCH(request: Request, { params }: Ctx) {
 export async function DELETE(_request: Request, { params }: Ctx) {
   try {
     await requireAdminApi();
-    return jsonOk(await deleteSource(parseId((await params).id)));
+    const id = parseId((await params).id);
+    const pendingScheduleRefs = await captureSourceScheduleJobs(id);
+    const deleted = await deleteSource(id);
+    if (pendingScheduleRefs.length > 0) {
+      await cancelCapturedScheduleJobs(pendingScheduleRefs, 'SOURCE_DELETED');
+    }
+    return jsonOk(deleted);
   } catch (err) {
     return jsonError(err);
   }

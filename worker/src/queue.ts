@@ -84,6 +84,7 @@ export function createQueueWorker(params: {
           config,
           jobContext,
           rateLimiter,
+          apiClient,
           log
         });
         if (isProductionJob) {

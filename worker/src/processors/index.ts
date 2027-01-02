@@ -7,10 +7,15 @@ import {
   type JobType
 } from '../../../lib/jobs/contracts';
 import type { ProcessorContext } from './collection-common';
+import { processCandidateValidation } from './candidate-validation';
+import { processFailedJobRecovery } from './failed-job-recovery';
 import { processManualCollection } from './manual-collection';
 import { processModelMetadataCollection } from './model-metadata-collection';
+import { processMonitoringCheck } from './monitoring-check';
+import { processPriceChangeDetection } from './price-change-detection';
 import { processProviderPageCollection } from './provider-page-collection';
 import { processProviderPriceCollection } from './provider-price-collection';
+import { processScheduledCollection } from './scheduled-collection';
 import { processSourceSnapshotCreation } from './source-snapshot-creation';
 import { processTestJob } from './test-job';
 
@@ -81,10 +86,32 @@ export async function executeJob(job: Job, options: ProcessorContext): Promise<u
             payload as JobPayloadMap['manual_collection'],
             options
           );
+        case 'scheduled_collection':
+          return processScheduledCollection(
+            payload as JobPayloadMap['scheduled_collection'],
+            options
+          );
+        case 'price_change_detection':
+          return processPriceChangeDetection(
+            payload as JobPayloadMap['price_change_detection'],
+            options
+          );
+        case 'candidate_validation':
+          return processCandidateValidation(
+            payload as JobPayloadMap['candidate_validation'],
+            options
+          );
+        case 'monitoring_check':
+          return processMonitoringCheck(
+            payload as JobPayloadMap['monitoring_check'],
+            options
+          );
+        case 'failed_job_recovery':
+          return processFailedJobRecovery(
+            payload as JobPayloadMap['failed_job_recovery'],
+            options
+          );
         default:
-          // Remaining job types (scheduled_collection, price_change_detection,
-          // candidate_validation, monitoring_check, failed_job_recovery) are
-          // implemented in later phases.
           throw new UnrecoverableError(`JOB_TYPE_NOT_IMPLEMENTED:${jobType}`);
       }
     })(),

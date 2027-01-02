@@ -6,6 +6,7 @@ import {
   listCollectionRuns,
   listSnapshots
 } from '@/lib/collection/queries';
+import { getScheduleOverview } from '@/lib/jobs/scheduler';
 import { TriggerCollectionForm } from '@/components/collection/admin-forms';
 
 export const dynamic = 'force-dynamic';
@@ -23,10 +24,11 @@ function fmtDate(value: Date | string | null): string {
 export default async function AdminMonitoringPage() {
   const t = await getServerT();
   await requireAdmin();
-  const [overview, runs, snapshots] = await Promise.all([
+  const [overview, runs, snapshots, scheduleOverview] = await Promise.all([
     getCollectionOverview(),
     listCollectionRuns({ limit: 50 }),
-    listSnapshots({ limit: 50 })
+    listSnapshots({ limit: 50 }),
+    getScheduleOverview()
   ]);
 
   return (
@@ -52,6 +54,34 @@ export default async function AdminMonitoringPage() {
           </Card>
         ))}
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Scheduled collection</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+            <div>
+              <p className="text-gray-600">Scheduler auto-sync</p>
+              <p className="font-mono">{scheduleOverview.schedulerEnabled ? 'enabled' : 'disabled'}</p>
+            </div>
+            <div>
+              <p className="text-gray-600">Eligible sources</p>
+              <p className="font-mono">{scheduleOverview.summary.eligibleSources}</p>
+            </div>
+            <div>
+              <p className="text-gray-600">Queued / active</p>
+              <p className="font-mono">
+                {scheduleOverview.summary.scheduledQueued} / {scheduleOverview.summary.scheduledActive}
+              </p>
+            </div>
+            <div>
+              <p className="text-gray-600">Next scheduled run</p>
+              <p className="font-mono">{fmtDate(scheduleOverview.summary.nextScheduledAt)}</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

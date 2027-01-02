@@ -1,6 +1,7 @@
 import { sourceQuerySchema } from '@/lib/intelligence/validation';
 import { listSources } from '@/lib/intelligence/queries';
 import { createSource } from '@/lib/intelligence/service';
+import { resyncSourceScheduleSafe } from '@/lib/jobs/scheduler';
 import {
   jsonError,
   jsonOk,
@@ -23,7 +24,9 @@ export async function POST(request: Request) {
   try {
     await requireAdminApi();
     const body = await parseJsonBody(request);
-    return jsonOk(await createSource(body), 201);
+    const created = await createSource(body);
+    await resyncSourceScheduleSafe(created.id, 'source_created');
+    return jsonOk(created, 201);
   } catch (err) {
     return jsonError(err);
   }

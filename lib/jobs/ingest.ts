@@ -32,6 +32,7 @@ import {
   type WorkerResultInput
 } from './contracts';
 import { writeJobLog } from './service';
+import { resyncSourceScheduleSafe } from './scheduler';
 
 // Worker ingestion service: validates untrusted worker submissions before any
 // state change. Validated results persist snapshot + pending change candidates
@@ -566,7 +567,8 @@ export async function ingestWorkerResult(input: WorkerResultInput) {
     });
   }
   let sourceRow: SourceRow | null = null;
-  if (job.sourceId) {
+  const tracksRun = RUN_TRACKED_JOB_TYPES.has(job.jobType);
+  if (tracksRun && job.sourceId) {
     const [source] = await db
       .select()
       .from(aiPriceSources)
@@ -848,7 +850,7 @@ export async function ingestWorkerResult(input: WorkerResultInput) {
     let persistenceWarnings: string[] = [];
     let persisted = 'job_state_and_log_only';
 
-    if (sourceRow) {
+    if (sourceRow && RUN_TRACKED_JOB_TYPES.has(locked.jobType)) {
       // Serialize run creation per source (protects the active-run partial
       // unique index against concurrent jobs on the same source).
       await tx
@@ -935,23 +937,61 @@ export async function ingestWorkerResult(input: WorkerResultInput) {
         }
       }
 
+      const isPriceChangeJob = locked.jobType === 'price_change_detection';
+      const changeWarnings: string[] = [];
+      let candidateList: ParsedPriceCandidate[] = [];
+      if (isPriceChangeJob && Array.isArray(structured.changes)) {
+        // Workers cannot read stored prices (no DB access). Price change
+        // detection jobs submit the freshly parsed amounts as change entries;
+        // the control plane compares them against current published prices
+        // through the same pending-candidate rules used by collection jobs.
+        for (const rawChange of structured.changes as Array<Record<string, unknown>>) {
+          if (typeof rawChange.newAmount !== 'string') {
+            changeWarnings.push(
+              `Change for ${String(rawChange.rawModelId ?? 'unknown')} has no newAmount and was skipped`
+            );
+            continue;
+          }
+          const parsedCandidate = parsedCandidateSchema.safeParse({
+            rawModelId: rawChange.rawModelId,
+            rateType: rawChange.rateType,
+            amount: rawChange.newAmount,
+            currency: rawChange.currency,
+            billingUnit: rawChange.billingUnit,
+            unitQuantity: rawChange.unitQuantity ?? '1',
+            conditions: rawChange.conditions,
+            sourceUrl: rawChange.sourceUrl
+          });
+          if (!parsedCandidate.success) {
+            const issue = parsedCandidate.error.errors[0];
+            changeWarnings.push(
+              `Invalid change candidate for ${String(rawChange.rawModelId ?? 'unknown')}: ${
+                issue?.message ?? 'validation failed'
+              }`
+            );
+            continue;
+          }
+          candidateList.push(parsedCandidate.data as ParsedPriceCandidate);
+        }
+      } else if (Array.isArray(structured.candidates)) {
+        candidateList = structured.candidates as ParsedPriceCandidate[];
+      }
+
       if (
         snapshotId &&
         successfulResult &&
-        CANDIDATE_PERSISTING_JOB_TYPES.has(locked.jobType)
+        (CANDIDATE_PERSISTING_JOB_TYPES.has(locked.jobType) || isPriceChangeJob)
       ) {
-        const candidateList = Array.isArray(structured.candidates)
-          ? (structured.candidates as ParsedPriceCandidate[])
-          : [];
         const persistedCandidates = await persistParsedCandidates(tx, {
           supplierId: supplier.id,
           sourceId: sourceRow.id,
           snapshotId,
           collectionRunId: runId,
           candidates: candidateList,
-          initialWarnings: Array.isArray(structured.warnings)
-            ? (structured.warnings as string[])
-            : []
+          initialWarnings: [
+            ...(Array.isArray(structured.warnings) ? (structured.warnings as string[]) : []),
+            ...changeWarnings
+          ]
         });
         candidatesCreated = persistedCandidates.candidatesCreated;
         skippedDuplicates = persistedCandidates.skippedDuplicates;
@@ -1034,6 +1074,16 @@ export async function ingestWorkerResult(input: WorkerResultInput) {
   }
   if (finalized.persisted !== 'job_state_and_log_only') {
     safeRevalidate();
+  }
+  if (
+    !finalized.duplicate &&
+    job.jobType === 'scheduled_collection' &&
+    job.sourceId
+  ) {
+    await resyncSourceScheduleSafe(
+      job.sourceId,
+      finalized.job.status === 'completed' ? 'scheduled_job_completed' : 'scheduled_job_failed'
+    );
   }
 
   return {
@@ -1121,6 +1171,25 @@ export async function recordJobFailure(input: WorkerFailureInput) {
       .returning();
 
     const stage = willRetry ? 'attempt_failed' : retryable ? 'dead_letter' : 'failed';
+    let closedRunId: number | null = null;
+    if (locked.collectionRunId) {
+      const [closed] = await tx
+        .update(aiCollectionRuns)
+        .set({
+          status: 'failed',
+          errorMessage: `${errorCode}: ${errorMessage}`.slice(0, 2000),
+          finishedAt: now
+        })
+        .where(
+          and(
+            eq(aiCollectionRuns.id, locked.collectionRunId),
+            eq(aiCollectionRuns.status, 'running')
+          )
+        )
+        .returning({ id: aiCollectionRuns.id });
+      closedRunId = closed?.id ?? null;
+    }
+
     await tx.insert(collectionJobLogs).values({
       jobId: locked.id,
       attempt: intervalMs(attempt),
@@ -1133,7 +1202,9 @@ export async function recordJobFailure(input: WorkerFailureInput) {
         retryable,
         willRetry,
         status: terminalStatus,
-        jobReference: String(input.job_id)
+        jobReference: String(input.job_id),
+        collectionRunId: locked.collectionRunId,
+        closedRunId
       } as Record<string, unknown>,
       workerId: input.worker_id
     });
@@ -1147,6 +1218,15 @@ export async function recordJobFailure(input: WorkerFailureInput) {
       row: updated ?? locked
     };
   });
+
+  if (
+    outcome.terminal &&
+    !outcome.duplicate &&
+    job.jobType === 'scheduled_collection' &&
+    job.sourceId
+  ) {
+    await resyncSourceScheduleSafe(job.sourceId, 'scheduled_job_failed');
+  }
 
   return {
     accepted: outcome.accepted,

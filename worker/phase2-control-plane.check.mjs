@@ -1301,7 +1301,13 @@ async function main() {
   // ---------------------------------------------------------------
   const childWorkerId = `phase2-check-child-${runId}`;
   createdWorkerIds.push(childWorkerId);
-  const childWorker = spawnWorker({ workerId: childWorkerId });
+  // Point the child worker at a fixture directory that does not contain
+  // openai.html so collection fails deterministically with FIXTURE_MISSING
+  // (FETCH_FAILED) without touching the network.
+  const childWorker = spawnWorker({
+    workerId: childWorkerId,
+    extraEnv: { COLLECTION_FIXTURE_DIR: path.join(rootDir, 'fixtures') }
+  });
   await waitFor(
     async () => {
       const rows = await sql`
@@ -1315,11 +1321,11 @@ async function main() {
   const workerJobRes = await api('POST', '/api/v1/admin/collection-jobs', {
     sessionToken: adminToken,
     body: {
-      jobType: 'monitoring_check',
+      jobType: 'manual_collection',
       supplierSlug: 'openai',
       maxAttempts: 1,
       idempotencyKey: `phase2-check-workerflow-${runId}`,
-      payload: { scope: 'all' }
+      payload: { supplierSlug: 'openai' }
     }
   });
   const workerJob = workerJobRes.json?.data?.job;
@@ -1339,7 +1345,7 @@ async function main() {
   );
   assert(
     workerFailed.job.workerId === childWorkerId &&
-      workerFailed.job.errorCode === 'JOB_TYPE_NOT_IMPLEMENTED' &&
+      workerFailed.job.errorCode === 'FETCH_FAILED' &&
       workerFailed.job.attemptCount === 1 &&
       workerFailed.logs.some((l) => l.stage === 'started' && l.workerId === childWorkerId) &&
       workerFailed.logs.some((l) => l.stage === 'failed' && l.level === 'error'),
@@ -1380,7 +1386,7 @@ async function main() {
   assert(
     startedLogs.length === 2 &&
       workerFailedAgain.logs.filter((l) => l.stage === 'retry').length === 1 &&
-      workerFailedAgain.job.errorCode === 'JOB_TYPE_NOT_IMPLEMENTED',
+      workerFailedAgain.job.errorCode === 'FETCH_FAILED',
     'worker flow: retry executed again and logged second attempt',
     JSON.stringify({ startedLogs: startedLogs.length, logs: workerFailedAgain.logs.map((l) => l.stage) })
   );
