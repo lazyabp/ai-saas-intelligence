@@ -13,7 +13,7 @@
 |---|---|---|---|---|
 | PostgreSQL | 全库逻辑备份 + （生产推荐）WAL 归档/PITR 或云数据库自动备份 | 每日全量；关键变更（迁移）前手动备份；PITR 持续归档 | 每日 30 天 + 每月 12 个月（按合规调整） | 包含 `collection_jobs`/`collection_job_logs`/`worker_credentials`（哈希）/`notification_deliveries` |
 | Redis | AOF + RDB 持久卷；定期 `redis-cli --rdb`/卷快照 | 持续 AOF（everysec）+ RDB 快照；每日快照备份 | 7–30 天 | 队列/锁为派生状态；故障后可按 §3 从 DB 对账 |
-| 配置/密钥 | `.env`/Secret Manager 中的生产配置、Worker 密钥、Stripe webhook、OAuth 配置 | 变更时（版本化/加密存储） | 长期（受控） | 禁止明文进 git/镜像；数据库备份不包含 `AUTH_SECRET`、`STRIPE_*`、`RESEND_*`、`WORKER_API_KEY` 原始值 |
+| 配置/密钥 | 根 `.env`（web/控制面）与 `worker/.env`（Worker 单独配置）或 Secret Manager 中的生产配置、Worker 密钥、Stripe webhook、OAuth 配置 | 变更时（版本化/加密存储） | 长期（受控） | 两份配置分开备份/恢复；禁止明文进 git/镜像；数据库备份不包含 `AUTH_SECRET`、`STRIPE_*`、`RESEND_*`、`WORKER_API_KEY` 原始值 |
 | 容器镜像 | web/worker 不可变 tag/digest | 每次发布 | 至少保留上一稳定版本 | 便于快速回滚 |
 
 ---
@@ -119,9 +119,9 @@ PITR 恢复由云托管控制台或 `pgBackRest`/`wal-g` 流程执行，目标�
 ## 4. 配置、密钥与凭据恢复
 
 - **`AUTH_SECRET`**：备份在受控 Secret Manager；丢失/更换会使现有用户会话全部失效（需重新登录），不影响数据；恢复旧值可恢复旧会话（若未被泄露）。
-- **`WORKER_API_KEY` 与 Worker 凭据**：原始 token 仅存于 Worker 环境/Secret；数据库 `worker_credentials` 存 SHA-256 哈希。若丢失 token，用 `node worker/scripts/issue-credential.mjs --name <name>` 重新签发并更新 Worker Secret；旧凭据用 `--revoke-id <id>` 吊销；轮换时先签发→更新并重启 Worker→确认 `last_used_at`→吊销旧凭据。
-- **Stripe / Resend / OAuth / UploadThing**：保存在 Secret Manager；丢失后从各服务控制台重新生成并更新 Web 环境变量（Stripe webhook secret 需与 Dashboard 中 endpoint 一致）。
-- **配置文本**：保存脱敏后的生产环境变量清单（不含明文密文）用于审计与灾备重建；严禁将明文 `.env` 提交仓库或打入镜像。
+- **`WORKER_API_KEY` 与 Worker 凭据**：原始 token 仅存于 Worker 配置（`worker/.env` 或 Worker Secret），数据库 `worker_credentials` 存 SHA-256 哈希。若丢失 token，用 `node worker/scripts/issue-credential.mjs --name <name>` 重新签发并更新 Worker Secret；本地可用 `--write-env` 直接写入 `worker/.env`（不会修改根 `.env`）。旧凭据用 `--revoke-id <id>` 吊销；轮换时先签发→更新 Worker Secret/`worker/.env` 并重启 Worker→确认 `last_used_at`→吊销旧凭据。
+- **Stripe / Resend / OAuth / UploadThing**：保存在 Secret Manager；丢失后从各服务控制台重新生成并更新 Web 环境变量（根 `.env`，Stripe webhook secret 需与 Dashboard 中 endpoint 一致）。
+- **配置文本**：分别保存脱敏后的 Web 配置清单与 Worker 配置清单（不含明文密文）用于审计与灾备重建；严禁将明文根 `.env` 或 `worker/.env` 提交仓库或打入镜像。
 
 ---
 

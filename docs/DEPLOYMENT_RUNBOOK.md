@@ -2,7 +2,7 @@
 
 适用版本：Phase 7 交付物（Web + 独立 Worker + Redis + PostgreSQL 架构）  
 配套文档：[`BACKUP_RECOVERY.md`](./BACKUP_RECOVERY.md)、[`PRODUCTION_READINESS_CHECKLIST.md`](./PRODUCTION_READINESS_CHECKLIST.md)、[`MIGRATION_PLAN.md`](./MIGRATION_PLAN.md)  
-相关文件：`Dockerfile`、`worker/Dockerfile`、`docker-compose.example.yml`、`.dockerignore`、`.env.example`
+相关文件：`Dockerfile`、`worker/Dockerfile`、`docker-compose.example.yml`、`.dockerignore`、`.env.example`、`worker/.env.example`
 
 > 本文档是部署操作手册与配置参考。**不要在未获批准的情况下修改生产基础设施**；按阶段审批后执行。
 > 所有密钥均为占位符，请通过 Secret Manager / 运行时环境变量注入，禁止写入镜像或提交到仓库。
@@ -57,7 +57,7 @@ docker build -f worker/Dockerfile -t ai-pricing-worker:latest .
 
 约定：
 - 基础镜像 `node:22-bookworm-slim`，使用 Corepack 激活 `pnpm@12.29.0`（与 `pnpm-lock.yaml` lockfileVersion 9.0 一致），`pnpm install --frozen-lockfile`。
-- 构建上下文由 `.dockerignore` 裁剪：不包含 `.env*`（除 `.env.example`）、`.git`、`node_modules`、`.next`、`worker/dist`、`fixtures`、`docs`、`*.check.mjs` 与日志。
+- 构建上下文由 `.dockerignore` 裁剪：不包含根 `.env`、`worker/.env`（保留 `.env.example` 与 `worker/.env.example`）、`.git`、`node_modules`、`.next`、`worker/dist`、`fixtures`、`docs`、`*.check.mjs` 与日志。
 - **Web 镜像**：多阶段构建（deps → builder → runtime）；runtime 以非 root 用户 `node` 运行 `next start -p 3000`；包含 `drizzle.config.ts`、`lib/db`（含 `migrations/`）与 `worker/scripts/issue-credential.mjs`，便于在容器内执行迁移与 Worker 凭据签发。
   - builder 阶段使用占位 `POSTGRES_URL` 仅用于满足 `lib/db/drizzle.ts` 的模块加载校验；`next build` 不连接数据库，runtime 阶段必须注入真实 `POSTGRES_URL`。
   - runtime 将 `/app/.next/cache` 归属 `node`，避免 `revalidatePath` / 缓存写入权限错误。
@@ -68,6 +68,19 @@ docker build -f worker/Dockerfile -t ai-pricing-worker:latest .
 ---
 
 ## 3. 环境配置参考
+
+### 3.0 两份独立配置文件（不要混用）
+
+Web 与 Worker **各自使用独立的配置文件**，避免主站密钥与 Worker 配置混淆：
+
+| 进程 | 本地配置文件 | 示例模板 | 内容范围 |
+|---|---|---|---|
+| Web / 控制面（Next.js） | 仓库根 `.env` | `.env.example` | 数据库、AUTH_SECRET、Stripe、Resend、OAuth、UploadThing、`REDIS_URL`、采集/通知开关、web 侧监控阈值等 |
+| Worker（BullMQ 消费进程） | `worker/.env` | `worker/.env.example` | 仅 `REDIS_URL`、`INTERNAL_API_URL`、`WORKER_API_KEY` 与 `WORKER_*` 调优 |
+
+- Worker 代码（`worker/src/config.ts`）**只读取 `worker/.env`**（或进程环境变量），不会读取根 `.env`；即使有人在 `worker/.env` 中误加 `POSTGRES_URL`/`AUTH_SECRET`/Stripe 等键也会被白名单忽略。
+- 根 `.env` 中不再包含 `WORKER_API_KEY`、`WORKER_ID`、`WORKER_CONCURRENCY` 等 Worker 专属键（`WORKER_OFFLINE_THRESHOLD_MS`/`WORKER_RESULT_CLOCK_SKEW_MS` 虽以 `WORKER_` 开头，但由 **Web 控制面**读取，仍属于根 `.env`）。
+- Docker Compose 中 `web` 使用 `.env`，`worker` 通过 `env_file: worker/.env`；`docker compose` 仅用根 `.env` 做变量插值（`POSTGRES_URL`、`AUTH_SECRET`、`REDIS_PASSWORD` 等）。systemd 同理使用两份独立环境文件。
 
 ### 3.1 Web（Next.js + 控制面）
 
@@ -87,22 +100,20 @@ docker build -f worker/Dockerfile -t ai-pricing-worker:latest .
 | `OAUTH_PROXY` | 否 | **必须留空** | 仅本地开发代理用；生产留空直连 |
 | `NEXT_PUBLIC_APP_LOCALE` | 否 | `en` 或 `zh` | 前端默认语言（URL 无前缀语言） |
 | `UPLOADTHING_TOKEN` | 视功能开启 | UploadThing v7 token | 服务端专用 |
-| `REDIS_URL` | 是 | `rediss://:PASSWORD@redis-host:6379/0` | 队列/限流；生产使用 TLS 或私有网络 + 密码 |
-| `INTERNAL_API_URL` | 否（web 自身不使用） | 同 web 内部地址 | 供 compose/systemd 模板共享；web 进程不依赖 |
-| `WORKER_API_KEY` | 否（签发脚本使用） | 由 `issue-credential.mjs` 签发 | web 校验 Worker Bearer Token；原始 token 只给 Worker |
+| `REDIS_URL` | 是 | `rediss://:PASSWORD@redis-host:6379/0` | 队列/限流（web 侧）；生产使用 TLS 或私有网络 + 密码。Worker 在 `worker/.env` 中单独配置 |
 | `COLLECTION_EXECUTION_MODE` | 是 | `queued`（生产默认） | `inline` 为回滚开关（在 web 请求内同步采集，不推荐生产长期使用） |
 | `COLLECTION_SCHEDULER_ENABLED` | 建议 | `1` | 开启调度同步与 source 变更钩子；不设置内置定时器（见 §8） |
 | `COLLECTION_STALE_RUN_MS` | 否 | 默认 `300000` | 超过该时间的 `running` 采集运行可被恢复任务关闭 |
 | `NOTIFICATION_DELIVERY_MODE` | 否 | `inline` 或 `queued` | `queued` 仅落库，由处理端点/重试流程发送；`inline` 发布时即时尝试发送 |
-| `WORKER_OFFLINE_THRESHOLD_MS` | 否 | 默认 `30000` | Worker 心跳超时判定为 offline 的阈值（≥1000） |
-| `WORKER_RESULT_CLOCK_SKEW_MS` | 否 | 默认值即可 | Worker 结果时间戳容差（内部校验） |
+| `WORKER_OFFLINE_THRESHOLD_MS` | 否 | 默认 `30000` | **Web 控制面**判定 Worker 心跳超时的阈值（≥1000），非 Worker 进程配置 |
+| `WORKER_RESULT_CLOCK_SKEW_MS` | 否 | 默认值即可 | **Web 控制面**校验 Worker 结果时间戳的容差，非 Worker 进程配置 |
 | `COLLECTION_FIXTURE_DIR` | 否 | **生产必须留空** | 仅测试/演练用本地 fixture；不可接受 HTTP 输入 |
 | `REDIS_PASSWORD` / `POSTGRES_PASSWORD` 等 | compose 变量 | 强随机值 | 仅 `docker-compose.example.yml` 变量插值使用，应用实际读取 `REDIS_URL`/`POSTGRES_URL` |
 | `WEB_PORT` | 否 | 建议 `127.0.0.1:3000` | compose 映射到宿主机的端口；前面放 TLS 反向代理 |
 
 ### 3.2 Worker
 
-Worker 仅读取下列变量（`.env` 文件加载也仅限白名单键；生产建议直接由容器/systemd 注入）：
+Worker 仅读取下列变量。本地运行/裸机部署时从 **`worker/.env`**（由 `worker/.env.example` 复制）加载，且只接受白名单键；生产容器/systemd 建议直接注入环境变量（Compose 通过 `env_file: worker/.env` 加载并覆盖网络地址）。**Worker 不会读取网站根 `.env`。**
 
 | 变量 | 必填 | 默认 | 说明 |
 |---|---|---|---|
@@ -117,12 +128,12 @@ Worker 仅读取下列变量（`.env` 文件加载也仅限白名单键；生产
 | `WORKER_JOB_TIMEOUT_MS` | 否 | `60000` ms | 单作业超时（1000–600000） |
 | `COLLECTION_FIXTURE_DIR` | 否 | 空 | 仅测试环境；生产禁止设置 |
 
-> 说明：Worker 当前通过 HTTP 与控制面交互，**不直接连接 PostgreSQL**；`.env.example` 中的 `WORKER_DB_POOL_MAX` 与 `DATABASE_URL` 为预留/兼容项，当前 Worker 进程不读取，无需传给 Worker 容器。Worker 不应收到 `AUTH_SECRET`、`STRIPE_*`、`RESEND_*`、OAuth 凭据、`POSTGRES_URL` 等 web 密钥。
+> 说明：Worker 当前通过 HTTP 与控制面交互，**不直接连接 PostgreSQL**；`worker/.env.example` 不包含数据库/Stripe/Resend/OAuth/`AUTH_SECRET` 等 web 密钥，Worker 会忽略白名单外变量（`WORKER_DB_POOL_MAX` 仅为旧配置兼容保留，当前 Worker 不读取）。Worker 不应收到 `AUTH_SECRET`、`STRIPE_*`、`RESEND_*`、OAuth 凭据、`POSTGRES_URL` 等 web 密钥。
 
 ### 3.3 密钥管理建议
 
-- `.env` 权限收紧（`chmod 600`），由部署平台/Secret Manager 注入；禁止提交到 git（`.gitignore` 已忽略 `.env`，`.dockerignore` 排除 `.env*`）。
-- 为 Worker 使用单独的 Secret/环境文件（例如 `worker.env`），只包含 §3.2 变量。
+- 根 `.env` 权限收紧（`chmod 600`），由部署平台/Secret Manager 注入；禁止提交到 git（`.gitignore` 已忽略 `.env`，包含 `worker/.env`；`.dockerignore` 排除 `.env`、`worker/.env` 及其 `*.local`）。
+- 为 Worker 使用独立的 `worker/.env`（或 Secret Manager 注入的环境变量），只包含 §3.2 变量；不要为了省事把 Worker 变量写进根 `.env`。
 - 定期轮换 `AUTH_SECRET`（会注销全部会话）、`WORKER_API_KEY`（见 §5）、数据库与 Redis 密码、Stripe/Resend/OAuth 密钥。
 - 禁止在日志或监控面板中输出密钥；Worker 结构化日志会自动对 `token/secret/password/authorization/api_key/redis_url/connection` 等字段脱敏。
 
@@ -174,7 +185,9 @@ docker compose up -d --build web worker
 Worker 使用 `worker_credentials` 表中的哈希凭据 + `WORKER_API_KEY` 原始 token（Bearer），与用户 session 与客户 API Key 完全分离。凭据默认 scopes：`worker:register, worker:heartbeat, worker:jobs, worker:results, worker:failures, worker:health`。
 
 ```bash
-# 签发新凭据并打印原始 token（只显示一次，写入 Secret/worker.env）
+# 本地/单机：签发并写入 worker/.env（不会写入网站根 .env）
+node worker/scripts/issue-credential.mjs --name prod-worker-1 --write-env
+# 生产（不落盘到临时容器）：签发新凭据并打印原始 token（只显示一次，写入 Secret/worker/.env）
 node worker/scripts/issue-credential.mjs --name prod-worker-1
 # 列出/吊销
 node worker/scripts/issue-credential.mjs --list
@@ -185,7 +198,7 @@ docker compose run --rm --no-deps web node worker/scripts/issue-credential.mjs -
 ```
 
 说明：
-- `--write-env` 会尝试写入当前目录 `.env`；容器内 `/app` 非持久且默认只读权限，生产请使用无 `--write-env` 模式并手动写入 Secret；签发脚本本身需要 `POSTGRES_URL`（compose 的 `web` 服务已通过 `env_file`/`environment` 提供）。
+- 签发脚本运行在 web/控制面一侧，需要 `POSTGRES_URL`（从仓库根 `.env` 读取）；`--write-env` 只会把 `WORKER_API_KEY` 写入 **`worker/.env`**（不存在时自动创建），不会改动根 `.env`。容器内 `/app` 非持久且默认只读权限，生产请使用无 `--write-env` 模式并手动写入 Worker Secret / `worker/.env`。
 - 轮换流程：签发新凭据 → 更新 Worker 密钥（滚动重启 Worker）→ 确认新凭据 `last_used_at` 更新且 Worker 注册/心跳正常 → 吊销旧凭据 ID。
 - 吊销/过期/缺 scope 均返回 401/403；`WORKER_API_KEY` 至少 8 字符，建议 32+ 随机字节。
 
@@ -205,12 +218,20 @@ docker compose run --rm --no-deps web node worker/scripts/issue-credential.mjs -
 
 ## 7. Docker Compose 部署（示例）
 
-`docker-compose.example.yml` 包含：`web`、`worker`（默认 2 副本）、`redis`（持久化 + 健康检查）、一次性 `migrate`（`tools` profile）、可选本地 `postgres`（`local-db` profile）；不发布 Redis/Worker 端口；Worker 只接收 worker 变量。
+`docker-compose.example.yml` 包含：`web`、`worker`（默认 2 副本）、`redis`（持久化 + 健康检查）、一次性 `migrate`（`tools` profile）、可选本地 `postgres`（`local-db` profile）；不发布 Redis/Worker 端口。`web` 读取根 `.env`，`worker` 通过 `env_file: worker/.env` 读取独立的 Worker 配置（不继承 web 密钥）。
 
 ```bash
 cp .env.example .env
-# 编辑 .env：POSTGRES_URL、AUTH_SECRET、REDIS_PASSWORD、WORKER_API_KEY、BASE_URL、
-# STRIPE_*、RESEND_* 等；生产设置 COLLECTION_EXECUTION_MODE=queued。
+# 编辑 .env：POSTGRES_URL、AUTH_SECRET、REDIS_PASSWORD、BASE_URL、STRIPE_*、RESEND_* 等；
+# 生产设置 COLLECTION_EXECUTION_MODE=queued。此文件只放 web/控制面配置。
+
+cp worker/.env.example worker/.env
+# 编辑 worker/.env：WORKER_API_KEY（由 issue-credential.mjs 签发）、WORKER_* 调优；
+# 不要写入任何 web 密钥。compose 会用 bundled redis 与 web 服务地址覆盖 REDIS_URL 和
+# INTERNAL_API_URL，因此该文件也可直接用于非容器运行。
+
+# 签发 Worker 凭据并写入 worker/.env（或分开签发后手动填入）
+node worker/scripts/issue-credential.mjs --name prod-worker --write-env
 
 # 可选：仅单机验证时启动本地 PostgreSQL（真实生产请使用托管/独立数据库）
 docker compose --profile local-db up -d postgres
@@ -232,8 +253,8 @@ curl -fsS http://127.0.0.1:3000/ >/dev/null && echo web-ok
 ```
 
 生产注意：
-- Compose 专用变量（仅 `docker-compose.example.yml` 使用，`.env.example` 已列出注释占位）：`REDIS_PASSWORD`（必填，用于 bundled Redis 与 `REDIS_URL`）、`POSTGRES_USER`（默认 `saas`）、`POSTGRES_PASSWORD`（启用 `local-db` profile 时必填）、`POSTGRES_DB`（默认 `saas_starter`）、`POSTGRES_PORT`（默认 `5432`，只绑定 `127.0.0.1`）、`WEB_PORT`（默认 `3000`）。`web` 的 `env_file: .env` 会把 `.env` 其余键传入容器，但 `environment:` 中的显式值优先（例如容器内 `REDIS_URL` 指向 bundled Redis）。
-- 需要 Docker Compose v2.24+（`env_file` 的 `path`/`required` 长语法）；旧版本请将 `env_file` 简化为 `- .env`。
+- Compose 专用变量（仅 `docker-compose.example.yml` 使用，`.env.example` 已列出注释占位）：`REDIS_PASSWORD`（必填，用于 bundled Redis 与 `REDIS_URL`）、`POSTGRES_USER`（默认 `saas`）、`POSTGRES_PASSWORD`（启用 `local-db` profile 时必填）、`POSTGRES_DB`（默认 `saas_starter`）、`POSTGRES_PORT`（默认 `5432`，只绑定 `127.0.0.1`）、`WEB_PORT`（默认 `3000`）。`web` 的 `env_file: .env` 只读取 web/控制面配置；`worker` 的 `env_file: worker/.env` 只读取 Worker 配置，`environment:` 仅把 `REDIS_URL` 指向 bundled Redis、把 `INTERNAL_API_URL` 指向 `http://web:3000`（并设置 `NODE_ENV=production`），其余 `WORKER_*` 来自 `worker/.env`。
+- 需要 Docker Compose v2.24+（`env_file` 的 `path`/`required` 长语法）；旧版本请将 `env_file` 简化为 `- worker/.env`。`worker/.env` 必须存在（`required: true`）；若缺少 `WORKER_API_KEY`，Worker 启动时会配置校验失败并快速退出。
 - 反向代理终结 TLS 后转发到 `127.0.0.1:${WEB_PORT}`（建议只绑定本机回环）；`BASE_URL` 使用 `https://` 域名。
 - `docker-compose.example.yml` 的 `${VAR:?提示}` 语法会在 `.env` 缺少关键密钥时直接失败（避免用占位默认密钥启动）。
 - 本地 `postgres` profile 仅用于验证，不提供备份/高可用；生产使用 `pg_dump`/PITR 与托管数据库。
@@ -355,8 +376,8 @@ StandardError=journal
 WantedBy=multi-user.target
 ```
 
-- `web.env`：仅 web 变量（`POSTGRES_URL`、`AUTH_SECRET`、`REDIS_URL`、`BASE_URL`、Stripe/Resend/OAuth、`WORKER_API_KEY` 供校验 Worker、`COLLECTION_EXECUTION_MODE=queued` 等）。
-- `worker.env`：仅 `REDIS_URL`、`INTERNAL_API_URL`、`WORKER_API_KEY` 与 `WORKER_*` 调优变量。
+- `web.env`：仅 web 变量（`POSTGRES_URL`、`AUTH_SECRET`、`REDIS_URL`、`BASE_URL`、Stripe/Resend/OAuth、`COLLECTION_EXECUTION_MODE=queued` 等）；不含 Worker 专属变量（web 通过数据库 `worker_credentials` 哈希校验 Worker，不需要原始 `WORKER_API_KEY`）。
+- `worker.env`：直接使用与 `worker/.env` 相同的键集合（`REDIS_URL`、`INTERNAL_API_URL`、`WORKER_API_KEY` 与 `WORKER_*` 调优），或把 `/etc/ai-pricing/worker.env` 作为 `worker/.env` 部署；两者不要包含任何 web 密钥。`EnvironmentFile` 注入的进程环境变量优先于 `worker/.env`。
 - 日志：worker 输出单行 JSON（`ts/level/workerId/msg/...`）到 stdout，由 journald 收集并轮转；web 输出 Next 日志到 stdout/journald。也可选 PM2/supervisord，但要确保优雅停机信号与日志轮转生效。
 - 发布：放入新 release 目录 → 运行迁移 → 重启 worker（`systemctl restart ai-pricing-worker@1 ...`）→ 重启 web；保留上一版本用于快速回滚。
 
@@ -442,7 +463,7 @@ curl -sS -H "Authorization: Bearer $WORKER_API_KEY" http://web-internal:3000/api
 | 现象 | 排查 |
 |---|---|
 | 页面正常但队列创建返回 503 `QUEUE_UNAVAILABLE` | 检查 `REDIS_URL`、Redis 认证/网络/TLS、Redis 健康检查；查看 Web 日志 `[jobs/queue]` |
-| Worker 启动即退出 | 查看日志中配置校验错误（缺 `REDIS_URL`/`WORKER_API_KEY`、URL 格式）；检查 `INTERNAL_API_URL` 可达性 |
+| Worker 启动即退出 | 查看日志中配置校验错误（检查 `worker/.env` 或注入环境中的 `REDIS_URL`/`WORKER_API_KEY` 是否齐全、URL 格式是否正确）；检查 `INTERNAL_API_URL` 可达性。若误把 Worker 配置写入根 `.env`，Worker 不会读取，请迁移到 `worker/.env` |
 | Worker 未出现在监控页 | 检查 `WORKER_API_KEY` 是否有效/未吊销/有 scope；web 是否可访问 `/api/internal/workers/register`；查看 Worker 注册失败日志 |
 | 迁移失败 | 检查 `POSTGRES_URL`、网络/TLS、迁移顺序与已有表冲突；从备份核实；不要强制 `db:push` |
 | Docker 构建失败且无 Docker 环境 | 需在安装 Docker 的 CI/部署机执行（见报告记录的本地环境限制） |

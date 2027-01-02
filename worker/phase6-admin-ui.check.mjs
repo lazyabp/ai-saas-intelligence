@@ -18,8 +18,12 @@ const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 process.chdir(rootDir);
 
 const envText = fs.readFileSync('.env', 'utf8');
+const workerEnvText = fs.existsSync('worker/.env') ? fs.readFileSync('worker/.env', 'utf8') : '';
 function envValue(key) {
-  const match = envText.match(new RegExp(`^${key}=(.*)$`, 'm'));
+  const pattern = new RegExp(`^${key}=(.*)$`, 'm');
+  const primary = key === 'WORKER_API_KEY' ? workerEnvText : envText;
+  const fallback = key === 'WORKER_API_KEY' ? envText : workerEnvText;
+  const match = primary.match(pattern) || fallback.match(pattern);
   return match ? match[1].trim() : '';
 }
 const authSecret = envValue('AUTH_SECRET');

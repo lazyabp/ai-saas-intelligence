@@ -5,9 +5,11 @@ import path from 'node:path';
 import { z } from 'zod';
 import { workerIdSchema } from '../../lib/jobs/contracts';
 
-// Worker loads only the configuration keys it needs from the repo .env file so
-// web-only secrets (Stripe, Resend, OAuth, etc.) are not injected into the
-// worker process. Explicit process env variables always win.
+// Worker has its own configuration file (`worker/.env`) and never reads the web
+// site's root `.env`. Only worker-scoped keys are accepted from that file; any
+// web secret (database, Stripe, Resend, OAuth, auth secret) is ignored even if
+// someone mistakenly adds it. Explicit process env variables always win, which
+// is the production container/systemd injection path.
 const ALLOWED_ENV_FILE_KEYS = new Set([
   'REDIS_URL',
   'INTERNAL_API_URL',
@@ -24,8 +26,11 @@ const ALLOWED_ENV_FILE_KEYS = new Set([
 
 function loadWorkerEnvFile(): void {
   const candidates = [
-    path.resolve(process.cwd(), '.env'),
-    path.resolve(__dirname, '../../../../.env')
+    path.resolve(process.cwd(), 'worker', '.env'),
+    // Compiled layout: worker/dist/worker/src/config.js -> worker/.env
+    path.resolve(__dirname, '../../../.env'),
+    // Source layout fallback for tooling that runs worker/src directly.
+    path.resolve(__dirname, '../.env')
   ];
   const envPath = candidates.find((candidate) => fs.existsSync(candidate));
   if (!envPath) return;

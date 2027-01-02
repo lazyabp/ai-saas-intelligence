@@ -53,21 +53,27 @@
   runtime copies only `package.json`, `node_modules`, `worker/dist`, non-root `USER node`,
   `STOPSIGNAL SIGTERM`, no ports, no web secrets copied.
 - [x] `docker-compose.example.yml` defines `web`, `worker` (with `deploy.replicas` and
-  `--scale` instructions), `redis` (AOF, `noeviction`, `requirepass`, healthcheck, named
-  volume, no host port), `migrate` (`tools` profile), optional `postgres` (`local-db`
-  profile, loopback port only).
-- [x] `.dockerignore` excludes `.env*` (except `.env.example`), `node_modules`, `.next`,
-  `worker/dist`, `*.log`, `.tmp-*`, test check scripts, local fixtures and docs; no
-  credentials can be baked into images via the build context.
+  `--scale` instructions; dedicated `env_file: worker/.env`), `redis` (AOF, `noeviction`,
+  `requirepass`, healthcheck, named volume, no host port), `migrate` (`tools` profile),
+  optional `postgres` (`local-db` profile, loopback port only).
+- [x] `.dockerignore` excludes root `.env` and `worker/.env` (keeping `.env.example` and
+  `worker/.env.example`), `node_modules`, `.next`, `worker/dist`, `*.log`, `.tmp-*`, test
+  check scripts, local fixtures and docs; no credentials can be baked into images via the
+  build context.
+- [x] Root `.env` and `worker/.env` are separate configuration files: the worker process
+  reads only `worker/.env` (or injected env vars), never the web root `.env`;
+  `worker/.env.example` documents the worker-only surface with no web secrets.
 - [x] Neither Dockerfile contains literal secret values; all secrets arrive at runtime via
   environment / `env_file`.
 - [x] Worker service receives only worker-scoped variables (no Stripe / Resend / OAuth /
-  DB secrets) — enforced by the compose environment whitelist.
+  DB secrets) — enforced by the compose environment whitelist and separate
+  `worker/.env`.
 - [ ] **Operator** — build both images in CI/staging:
   `docker build -f Dockerfile -t ai-pricing-web:latest .` and
   `docker build -f worker/Dockerfile -t ai-pricing-worker:latest .`.
-- [ ] **Operator** — `docker compose -f docker-compose.example.yml config` succeeds with the
-  real `.env` (requires Docker Compose v2.24+ for `env_file` `path`/`required`).
+- [ ] **Operator** — `docker compose -f docker-compose.example.yml config` succeeds with
+  real `.env` + `worker/.env` files present (requires Docker Compose v2.24+ for `env_file`
+  `path`/`required`).
 - [ ] **Operator** — start the stack and confirm web healthcheck, worker registration and
   one end-to-end queued job through the admin UI.
 
@@ -75,17 +81,24 @@
 
 - [x] Every `process.env.*` variable referenced by web, admin, middleware, worker and
   scripts is documented in `docs/DEPLOYMENT_RUNBOOK.md` §3 (verified by the Phase 7 check).
-- [x] `.env.example` carries no real secrets and documents Compose-only variables
-  (`REDIS_PASSWORD`, `POSTGRES_*`, `WEB_PORT`).
-- [ ] **Operator** — production `.env` / secret store populated with unique, high-entropy
-  values: `AUTH_SECRET` (≥32 bytes), `POSTGRES_URL`, `REDIS_URL` (with password/TLS),
-  `WORKER_API_KEY`, `BASE_URL` = public HTTPS origin, Stripe live keys + webhook secret,
-  Resend key + verified sender, OAuth client secrets if enabled, `UPLOADTHING_TOKEN` if
-  used.
+- [x] `.env.example` (web) and `worker/.env.example` (worker) carry no real secrets;
+  `.env.example` documents Compose-only variables (`REDIS_PASSWORD`, `POSTGRES_*`,
+  `WEB_PORT`) and does not contain worker-only keys (`WORKER_API_KEY`, `WORKER_ID`,
+  `WORKER_CONCURRENCY`, ...), which live in `worker/.env.example`.
+- [ ] **Operator** — production root `.env` populated with unique, high-entropy values:
+  `AUTH_SECRET` (≥32 bytes), `POSTGRES_URL`, `REDIS_URL` (with password/TLS),
+  `BASE_URL` = public HTTPS origin, Stripe live keys + webhook secret, Resend key +
+  verified sender, OAuth client secrets if enabled, `UPLOADTHING_TOKEN` if used.
+- [ ] **Operator** — production `worker/.env` created from `worker/.env.example` with
+  `REDIS_URL`, `INTERNAL_API_URL`, `WORKER_API_KEY` (from
+  `node worker/scripts/issue-credential.mjs --name <name> --write-env`) and `WORKER_*`
+  tuning; no web secrets; `WORKER_ID` left empty (or unique per replica).
 - [ ] **Operator** — `NODE_ENV=production`, `COLLECTION_EXECUTION_MODE=queued`,
-  `NOTIFICATION_DELIVERY_MODE=queued`, `COLLECTION_FIXTURE_DIR` empty/unset.
+  `NOTIFICATION_DELIVERY_MODE=queued`, `COLLECTION_FIXTURE_DIR` empty/unset; worker
+  `COLLECTION_FIXTURE_DIR` unset too.
 - [ ] **Operator** — `OAUTH_PROXY` empty/unset in production.
-- [ ] **Operator** — file permissions restrict `.env` (e.g. `chmod 600`, owned by deploy user).
+- [ ] **Operator** — file permissions restrict `.env` and `worker/.env` (e.g. `chmod 600`,
+  owned by deploy user); neither file is committed or baked into images.
 - [ ] **Operator** — secret rotation procedure assigned an owner and calendar
   (`AUTH_SECRET` rotation logs everyone out; `WORKER_API_KEY` rotation per runbook §5).
 
@@ -262,8 +275,10 @@
 - [!] When built without a standalone Next output config, the runtime image carries
   `node_modules`/`.next` rather than `.next/standalone`; this is intentional to keep
   `next start` behavior identical to local verification.
-- [!] `WORKER_DB_POOL_MAX` / `DATABASE_URL` remain in `.env.example` as reserved keys
-  (workers do not open direct PostgreSQL connections today).
+- [!] `WORKER_DB_POOL_MAX` remains only in the worker config whitelist for backward
+  compatibility (not in `worker/.env.example`); `DATABASE_URL` was removed from
+  `.env.example` (project uses `POSTGRES_URL`; workers do not open direct PostgreSQL
+  connections today).
 - [!] Docker Compose `deploy.replicas` vs `--scale`: newer Compose versions treat
   `--scale` as an override of `deploy.replicas`; verify on the target Compose version.
 - [!] Admin error pages under PPR may stream HTTP 200 with redirect/not-found markers in

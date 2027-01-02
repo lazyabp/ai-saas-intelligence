@@ -238,7 +238,12 @@ Container and distributed-worker deployment artifacts live at the repository roo
 - `Dockerfile` — Next.js web + control plane image
 - `worker/Dockerfile` — standalone BullMQ worker image (build context: repository root)
 - `docker-compose.example.yml` — web + worker replicas + Redis (+ optional local PostgreSQL) reference topology
-- `.dockerignore` — never sends `.env`, secrets or local artifacts into images
+- `.dockerignore` — never sends `.env`, `worker/.env`, secrets or local artifacts into images
+
+Web and worker configuration are separated:
+
+- Root `.env` (template `.env.example`) — website/control-plane settings only
+- `worker/.env` (template `worker/.env.example`) — worker-only settings (`REDIS_URL`, `INTERNAL_API_URL`, `WORKER_API_KEY`, `WORKER_*` tuning); the worker process reads only this file (or injected env vars), never the website `.env`
 
 Runbooks and checklists:
 
@@ -306,6 +311,9 @@ middleware.ts                                    -- Next.js edge middleware (rou
 | `pnpm db:migrate` | Apply pending migrations |
 | `pnpm db:seed` | Seed with default user/team/plans |
 | `pnpm db:studio` | Launch Drizzle Studio GUI at localhost:4983 |
+| `pnpm worker:build` | Compile the worker to `worker/dist` |
+| `pnpm worker:start` | Run the compiled worker (reads `worker/.env` or injected env) |
+| `pnpm worker:credential -- --name local-worker --write-env` | Issue a worker credential and write `WORKER_API_KEY` to `worker/.env` |
 
 ## Other Templates
 

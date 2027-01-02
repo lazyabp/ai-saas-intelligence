@@ -16,8 +16,12 @@ const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 process.chdir(rootDir);
 
 const envText = fs.readFileSync('.env', 'utf8');
+const workerEnvText = fs.existsSync('worker/.env') ? fs.readFileSync('worker/.env', 'utf8') : '';
 function envValue(key) {
-  const match = envText.match(new RegExp(`^${key}=(.*)$`, 'm'));
+  const pattern = new RegExp(`^${key}=(.*)$`, 'm');
+  const primary = key === 'WORKER_API_KEY' ? workerEnvText : envText;
+  const fallback = key === 'WORKER_API_KEY' ? envText : workerEnvText;
+  const match = primary.match(pattern) || fallback.match(pattern);
   return match ? match[1].trim() : '';
 }
 
@@ -27,7 +31,7 @@ const baseUrl = (envValue('BASE_URL') || 'http://localhost:3000').replace(/\/$/,
 const dbUrl = envValue('POSTGRES_URL');
 const workerEntry = path.resolve(rootDir, 'worker/dist/worker/src/index.js');
 
-if (!token) throw new Error('WORKER_API_KEY missing in .env; run worker/scripts/issue-credential.mjs --write-env');
+if (!token) throw new Error('WORKER_API_KEY missing in worker/.env (or legacy .env); run worker/scripts/issue-credential.mjs --write-env');
 if (!redisUrl) throw new Error('REDIS_URL missing in .env');
 if (!dbUrl) throw new Error('POSTGRES_URL missing in .env');
 if (!fs.existsSync(workerEntry)) throw new Error(`Worker build missing: ${workerEntry}; run pnpm worker:build`);

@@ -1,8 +1,12 @@
 # Example production topology: Web (Next.js + control plane) + Worker replicas + Redis.
-# Copy to docker-compose.yml, provide a .env file (see .env.example), and NEVER
-# commit real secrets. Optional local PostgreSQL runs only with the "local-db" profile:
+# Web and workers each have their own configuration file:
+#   .env          -> website / control plane (copy from .env.example)
+#   worker/.env   -> worker process only (copy from worker/.env.example; never contains web secrets)
+# NEVER commit real secrets or mix worker-only variables into the website .env.
+# Optional local PostgreSQL runs only with the "local-db" profile:
 #
-#   cp .env.example .env                 # fill in real values
+#   cp .env.example .env                 # fill in web/control-plane values
+#   cp worker/.env.example worker/.env   # fill in WORKER_API_KEY (and tuning)
 #   docker compose --profile local-db up -d postgres   # optional local DB
 #   docker compose --profile tools run --rm migrate    # apply migrations
 #   docker compose up -d --build                       # web + redis + 2 workers
@@ -61,18 +65,18 @@ services:
       dockerfile: worker/Dockerfile
     image: ai-pricing-worker:latest
     restart: unless-stopped
-    # Worker gets ONLY worker-scoped variables (no Stripe/Resend/OAuth/DB secrets).
+    # Dedicated worker-only config file (never the website .env). It holds
+    # WORKER_API_KEY and WORKER_* tuning; web secrets are not present there.
+    # Only container-network addresses are overridden below so worker/.env can
+    # also be used unchanged for local/non-compose runs.
     # WORKER_ID is intentionally omitted: each replica generates a unique id.
+    env_file:
+      - path: worker/.env
+        required: true
     environment:
       NODE_ENV: production
       REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379/0
       INTERNAL_API_URL: http://web:3000
-      WORKER_API_KEY: ${WORKER_API_KEY:?provision with worker/scripts/issue-credential.mjs and set in .env}
-      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
-      WORKER_PROVIDER_LIMIT: ${WORKER_PROVIDER_LIMIT:-1}
-      WORKER_POLL_INTERVAL: ${WORKER_POLL_INTERVAL:-5000}
-      WORKER_SHUTDOWN_TIMEOUT: ${WORKER_SHUTDOWN_TIMEOUT:-30000}
-      WORKER_JOB_TIMEOUT_MS: ${WORKER_JOB_TIMEOUT_MS:-60000}
     depends_on:
       web:
         condition: service_healthy

@@ -16,8 +16,11 @@ worker/dist
 
 # Local environment and secret files (inject configuration at runtime)
 .env
+worker/.env
 .env.*
+worker/.env.*
 !.env.example
+!worker/.env.example
 *.pem
 
 # Local-only test fixtures and generated logs

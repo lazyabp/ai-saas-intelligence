@@ -5,10 +5,14 @@
 # (REDIS_URL, INTERNAL_API_URL, WORKER_API_KEY, WORKER_* tuning). Never pass
 # Stripe/Resend/OAuth/DB secrets to this container.
 #
+# Configuration: in production inject env vars (compose `env_file: worker/.env`,
+# see worker/.env.example) or systemd EnvironmentFile. No `.env` file is copied
+# into the image (.dockerignore excludes root `.env` and `worker/.env`).
+#
 # Build context MUST be the repository root:
 #   docker build -f worker/Dockerfile -t ai-pricing-worker:latest .
 # Run:
-#   docker run --env-file worker.env ai-pricing-worker:latest
+#   docker run --env-file worker/.env ai-pricing-worker:latest
 # ---------------------------------------------------------------------------
 FROM node:22-bookworm-slim AS base
 ENV PNPM_HOME=/pnpm \

@@ -1,4 +1,7 @@
 // Provision/revoke/list worker service credentials.
+// This CLI is run on the web/control-plane host: it needs POSTGRES_URL (from the
+// website root .env) but writes the issued token to the worker's own config file
+// (`worker/.env`) when --write-env is used, never to the website .env.
 // Usage:
 //   node worker/scripts/issue-credential.mjs --name local-worker --write-env
 //   node worker/scripts/issue-credential.mjs --list
@@ -34,8 +37,9 @@ function parseArgs(argv) {
   return args;
 }
 
-function writeEnvKey(key, value) {
-  const envPath = path.resolve(process.cwd(), '.env');
+function writeWorkerEnvKey(key, value) {
+  const envPath = path.resolve(process.cwd(), 'worker', '.env');
+  fs.mkdirSync(path.dirname(envPath), { recursive: true });
   let content = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8') : '';
   const line = `${key}=${value}`;
   const pattern = new RegExp(`^${key}=.*$`, 'm');
@@ -97,9 +101,9 @@ try {
         expires_at = null
       returning id, name, key_prefix, scopes`;
     if (args.writeEnv) {
-      writeEnvKey('WORKER_API_KEY', token);
+      writeWorkerEnvKey('WORKER_API_KEY', token);
       console.log(
-        `credential id=${row.id} name=${row.name} prefix=${row.key_prefix} scopes=${scopes.join(',')} env_written=WORKER_API_KEY`
+        `credential id=${row.id} name=${row.name} prefix=${row.key_prefix} scopes=${scopes.join(',')} env_written=worker/.env:WORKER_API_KEY`
       );
     } else {
       console.log(`credential id=${row.id} name=${row.name} prefix=${row.key_prefix}`);

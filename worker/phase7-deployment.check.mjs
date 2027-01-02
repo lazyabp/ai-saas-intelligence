@@ -19,8 +19,12 @@ const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 process.chdir(rootDir);
 
 const envText = fs.readFileSync('.env', 'utf8');
+const workerEnvText = fs.existsSync('worker/.env') ? fs.readFileSync('worker/.env', 'utf8') : '';
 function envValue(key) {
-  const match = envText.match(new RegExp(`^${key}=(.*)$`, 'm'));
+  const pattern = new RegExp(`^${key}=(.*)$`, 'm');
+  const primary = key === 'WORKER_API_KEY' ? workerEnvText : envText;
+  const fallback = key === 'WORKER_API_KEY' ? envText : workerEnvText;
+  const match = primary.match(pattern) || fallback.match(pattern);
   return match ? match[1].trim() : '';
 }
 const dbUrl = envValue('POSTGRES_URL');
@@ -28,7 +32,7 @@ const redisUrl = envValue('REDIS_URL');
 const workerApiKey = envValue('WORKER_API_KEY');
 if (!dbUrl) throw new Error('POSTGRES_URL missing in .env');
 if (!redisUrl) throw new Error('REDIS_URL missing in .env');
-if (!workerApiKey) throw new Error('WORKER_API_KEY missing in .env; run worker/scripts/issue-credential.mjs --write-env');
+if (!workerApiKey) throw new Error('WORKER_API_KEY missing in worker/.env (or legacy .env); run worker/scripts/issue-credential.mjs --write-env');
 if (!fs.existsSync(path.join(rootDir, '.next', 'BUILD_ID'))) {
   throw new Error('Production build missing (.next/BUILD_ID); run pnpm build first');
 }
@@ -41,6 +45,7 @@ const runId = Date.now().toString(36);
 const serverPort = 3107;
 const baseUrl = `http://localhost:${serverPort}`;
 const workerId = `phase7-check-${runId}`;
+const workerIdCfg = `phase7-check-cfg-${runId}`;
 const tempRuntimeDir = path.join(rootDir, `.tmp-phase7-runtime-${runId}`);
 // Any Redis password inside REDIS_URL is checked separately; avoid embedding
 // the full URL in the log redaction probe when no password is present.
@@ -199,7 +204,8 @@ function spawnServer() {
 // Build a runtime environment that matches the worker container contract:
 // web-only secrets (DB, Stripe, Resend, OAuth, auth secret) are removed and
 // only worker-scoped variables remain. `.env` is NOT present in the runtime
-// directory, so the worker must be fully configured from process env.
+// directory for the first run, so the worker must be fully configured from
+// process env; the second run verifies worker/.env loading semantics.
 function workerRuntimeEnv() {
   const env = { ...process.env };
   for (const key of Object.keys(env)) {
@@ -225,11 +231,11 @@ function workerRuntimeEnv() {
   return env;
 }
 
-function spawnRuntimeWorker() {
+function spawnRuntimeWorker(env) {
   const entry = path.join(tempRuntimeDir, 'worker/dist/worker/src/index.js');
   const child = spawn(process.execPath, [entry], {
     cwd: tempRuntimeDir,
-    env: workerRuntimeEnv(),
+    env,
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     windowsHide: true
   });
@@ -246,7 +252,7 @@ async function main() {
   // -------------------------------------------------------------------------
   const dockerignore = readText('.dockerignore');
   assert(dockerignore.length > 0, 'A1 .dockerignore exists');
-  for (const line of ['.env', '.env.*', '!.env.example', 'node_modules', '.next', 'worker/dist', '*.log', '.tmp-*', '**/*.check.mjs', 'fixtures', 'docs']) {
+  for (const line of ['.env', 'worker/.env', '.env.*', 'worker/.env.*', '!.env.example', '!worker/.env.example', 'node_modules', '.next', 'worker/dist', '*.log', '.tmp-*', '**/*.check.mjs', 'fixtures', 'docs']) {
     assert(hasLine(dockerignore, line), `A1 .dockerignore excludes/keeps ${line}`);
   }
   assert(!hasLine(dockerignore, 'Dockerfile'), 'A1 .dockerignore does not exclude Dockerfile');
@@ -335,34 +341,28 @@ async function main() {
   assert(webBlock.includes('healthcheck:'), 'D15 web defines compose healthcheck');
   assert(webBlock.includes('max-size:') && webBlock.includes('max-file:'), 'D16 web sets log rotation');
 
-  assert(!/^\s+env_file:/m.test(workerBlock), 'D17 worker does not load .env');
+  assert(
+    /^\s+env_file:/m.test(workerBlock) && workerBlock.includes('path: worker/.env') && workerBlock.includes('required: true'),
+    'D17 worker loads dedicated worker/.env via env_file'
+  );
+  assert(!workerBlock.includes('path: .env'), 'D17b worker does not load the website root .env');
   assert(!/^\s+ports:/m.test(workerBlock), 'D18 worker publishes no ports');
-  assert(workerBlock.includes('WORKER_API_KEY: ${WORKER_API_KEY:?'), 'D19 worker requires WORKER_API_KEY');
-  assert(workerBlock.includes('INTERNAL_API_URL: http://web:3000'), 'D20 worker targets internal web service');
+  assert(workerBlock.includes('INTERNAL_API_URL: http://web:3000'), 'D19 worker targets internal web service');
+  assert(workerBlock.includes('REDIS_URL: redis://:${REDIS_PASSWORD:?'), 'D20 worker uses bundled redis with required password');
   assert(workerBlock.includes('replicas: 2'), 'D21 worker declares deploy.replicas');
   assert(workerBlock.includes('condition: service_healthy'), 'D22 worker waits for healthy web/redis');
   assert(!/WORKER_ID:\s*\S/.test(workerBlock), 'D23 worker does not pin WORKER_ID across replicas');
-  const allowedWorkerKeys = [
-    'NODE_ENV',
-    'REDIS_URL',
-    'INTERNAL_API_URL',
-    'WORKER_API_KEY',
-    'WORKER_CONCURRENCY',
-    'WORKER_PROVIDER_LIMIT',
-    'WORKER_POLL_INTERVAL',
-    'WORKER_SHUTDOWN_TIMEOUT',
-    'WORKER_JOB_TIMEOUT_MS'
-  ];
+  const allowedWorkerKeys = ['NODE_ENV', 'REDIS_URL', 'INTERNAL_API_URL'];
   const workerKeys = nestedKeys(workerBlock, 'environment');
   assert(workerKeys.length > 0, 'D24 worker environment parsed', workerKeys.join(','));
   assert(
     workerKeys.every((k) => allowedWorkerKeys.includes(k)),
-    'D25 worker environment is strictly worker-scoped',
+    'D25 worker compose environment is strictly network overrides + NODE_ENV (worker settings live in worker/.env)',
     workerKeys.filter((k) => !allowedWorkerKeys.includes(k)).join(',')
   );
   assert(
-    !workerKeys.some((k) => /POSTGRES|DATABASE|STRIPE|RESEND|GOOGLE|GITHUB|AUTH|UPLOADTHING/.test(k)),
-    'D26 worker gets no web/database secrets'
+    !workerKeys.some((k) => /WORKER_API_KEY|WORKER_CONCURRENCY|WORKER_ID|POSTGRES|DATABASE|STRIPE|RESEND|GOOGLE|GITHUB|AUTH|UPLOADTHING/.test(k)),
+    'D26 worker compose environment contains no secrets or worker tuning (no web/DB secrets)'
   );
   assert(workerBlock.includes('max-size:') && workerBlock.includes('max-file:'), 'D27 worker sets log rotation');
 
@@ -390,6 +390,8 @@ async function main() {
   assert(!/change-me-to-a-long-random-secret/.test(compose), 'D46 compose does not hardcode example passwords');
   const missingVarCount = (compose.match(/:\?/g) || []).length;
   assert(missingVarCount >= 4, 'D47 compose uses fail-fast required interpolation');
+  assert(!compose.includes('${WORKER_API_KEY'), 'D48 compose does not require WORKER_API_KEY in the website root .env');
+  assert(webBlock.includes('path: .env') && webBlock.includes('required: true'), 'D49 web loads the website root .env');
 
   // -------------------------------------------------------------------------
   // E. Documentation
@@ -421,7 +423,10 @@ async function main() {
     'systemctl',
     'TimeoutStopSec',
     'PRODUCTION_READINESS_CHECKLIST.md',
-    'TLS'
+    'TLS',
+    'worker/.env.example',
+    'worker/.env',
+    'env_file: worker/.env'
   ];
   for (const phrase of runbookPhrases) {
     assert(runbook.includes(phrase), `E4 runbook documents ${phrase}`);
@@ -499,9 +504,33 @@ async function main() {
   for (const key of ['REDIS_PASSWORD', 'POSTGRES_PASSWORD', 'WEB_PORT']) {
     assert(envExample.includes(key), `F4 .env.example documents compose variable ${key}`);
   }
-  for (const key of ['WORKER_API_KEY', 'REDIS_URL', 'POSTGRES_URL', 'AUTH_SECRET']) {
-    assert(envExample.includes(key), `F5 .env.example lists required variable ${key}`);
+  for (const key of ['REDIS_URL', 'POSTGRES_URL', 'AUTH_SECRET']) {
+    assert(new RegExp(`^${key}=`, 'm').test(envExample), `F5 .env.example lists required web variable ${key}`);
   }
+  for (const key of ['WORKER_API_KEY', 'WORKER_ID', 'WORKER_CONCURRENCY', 'WORKER_PROVIDER_LIMIT', 'WORKER_POLL_INTERVAL', 'WORKER_SHUTDOWN_TIMEOUT', 'WORKER_JOB_TIMEOUT_MS', 'INTERNAL_API_URL', 'DATABASE_URL']) {
+    assert(!new RegExp(`^${key}=`, 'm').test(envExample), `F6 root .env.example does not mix worker-only key ${key}`);
+  }
+  assert(envExample.includes('worker/.env.example'), 'F7 root .env.example points to worker/.env.example');
+  assert(envExample.includes('WORKER_OFFLINE_THRESHOLD_MS='), 'F8 root .env.example keeps web-side worker monitoring threshold');
+
+  const workerEnvExample = readText('worker/.env.example');
+  assert(workerEnvExample.length > 0, 'F9 worker/.env.example exists');
+  assert(!SECRET_LITERAL_PATTERN.test(workerEnvExample), 'F10 worker/.env.example contains no real secrets');
+  for (const key of ['REDIS_URL', 'INTERNAL_API_URL', 'WORKER_API_KEY', 'WORKER_ID', 'WORKER_CONCURRENCY', 'WORKER_PROVIDER_LIMIT', 'WORKER_POLL_INTERVAL', 'WORKER_SHUTDOWN_TIMEOUT', 'WORKER_JOB_TIMEOUT_MS']) {
+    assert(new RegExp(`^${key}=`, 'm').test(workerEnvExample), `F11 worker/.env.example lists ${key}`);
+  }
+  assert(workerEnvExample.includes('COLLECTION_FIXTURE_DIR'), 'F12 worker/.env.example documents optional fixture dir');
+  for (const key of ['POSTGRES_URL', 'DATABASE_URL', 'AUTH_SECRET', 'UPLOADTHING_TOKEN']) {
+    assert(!new RegExp(`^${key}=`, 'm').test(workerEnvExample), `F13 worker/.env.example excludes web secret ${key}`);
+  }
+  assert(!/^(STRIPE_|RESEND_|GOOGLE_|GITHUB_)/m.test(workerEnvExample), 'F14 worker/.env.example excludes third-party web credentials');
+
+  const workerConfigSource = readText('worker/src/config.ts');
+  assert(!workerConfigSource.includes("path.resolve(process.cwd(), '.env')"), 'F15 worker config never targets website root .env');
+  assert(workerConfigSource.includes("path.resolve(process.cwd(), 'worker', '.env')"), 'F16 worker config loads worker/.env');
+  const issueCredentialSource = readText('worker/scripts/issue-credential.mjs');
+  assert(issueCredentialSource.includes("path.resolve(process.cwd(), 'worker', '.env')"), 'F17 issue-credential --write-env targets worker/.env');
+  assert(/function writeWorkerEnvKey/.test(issueCredentialSource), 'F18 issue-credential has dedicated worker env writer');
 
   // -------------------------------------------------------------------------
   // G. Runtime image file layout matches Dockerfile COPY sources
@@ -582,7 +611,7 @@ async function main() {
   assert(fs.existsSync(path.join(tempRuntimeDir, 'worker/dist/worker/src/index.js')), 'H6 simulated worker runtime contains compiled entry');
 
   const queueKeysBefore = (await redis.keys('bull:ai-collection-jobs:*')).sort();
-  const workerRun = spawnRuntimeWorker();
+  const workerRun = spawnRuntimeWorker(workerRuntimeEnv());
   workerChild = workerRun.child;
   const workerExitPromise = new Promise((resolve) => {
     workerChild.once('exit', (code, signal) => resolve({ code, signal }));
@@ -721,6 +750,60 @@ async function main() {
   );
   assert(newJobKeys.length === 0, 'H25 idle worker leaves no new queue job keys', newJobKeys.join(','));
 
+  // Dedicated worker config file loading: `worker/.env` is loaded while a decoy
+  // root `.env` (website config location) is ignored.
+  fs.writeFileSync(
+    path.join(tempRuntimeDir, '.env'),
+    'INTERNAL_API_URL=http://127.0.0.1:1\nWORKER_CONCURRENCY=7\nWORKER_POLL_INTERVAL=500\n'
+  );
+  fs.writeFileSync(
+    path.join(tempRuntimeDir, 'worker/.env'),
+    `INTERNAL_API_URL=${baseUrl}\nWORKER_CONCURRENCY=3\nWORKER_POLL_INTERVAL=500\nWORKER_SHUTDOWN_TIMEOUT=5000\n`
+  );
+  const cfgEnv = workerRuntimeEnv();
+  delete cfgEnv.INTERNAL_API_URL;
+  delete cfgEnv.WORKER_CONCURRENCY;
+  delete cfgEnv.WORKER_POLL_INTERVAL;
+  delete cfgEnv.WORKER_SHUTDOWN_TIMEOUT;
+  cfgEnv.WORKER_ID = workerIdCfg;
+  const cfgRun = spawnRuntimeWorker(cfgEnv);
+  workerChild = cfgRun.child;
+  const cfgExitPromise = new Promise((resolve) => {
+    cfgRun.child.once('exit', (code, signal) => resolve({ code, signal }));
+  });
+  const cfgRow = await waitFor(
+    async () => {
+      const rows = await sql`
+        select worker_id, status, concurrency from worker_instances
+        where worker_id = ${workerIdCfg} limit 1
+      `;
+      return rows.length > 0 ? rows[0] : null;
+    },
+    { timeoutMs: 25000, intervalMs: 250, label: 'worker configured from worker/.env' }
+  ).catch((err) => {
+    assert(
+      false,
+      'H26 worker loads worker/.env and ignores decoy root .env',
+      `${err.message} | stdout=${cfgRun.stdout.join('').slice(-400)} | stderr=${cfgRun.stderr.join('').slice(-400)}`
+    );
+    return null;
+  });
+  if (cfgRow) {
+    assert(
+      cfgRow.status === 'active' && Number(cfgRow.concurrency) === 3,
+      'H26 worker loads worker/.env (concurrency 3) and ignores decoy root .env (concurrency 7)',
+      JSON.stringify(cfgRow)
+    );
+  }
+  if (workerChild.exitCode === null) {
+    workerChild.send({ type: 'shutdown' });
+  }
+  const cfgExit = await Promise.race([
+    cfgExitPromise,
+    sleep(15000).then(() => ({ code: 'TIMEOUT', signal: null }))
+  ]);
+  assert(cfgExit.code === 0, 'H27 worker configured from worker/.env shuts down cleanly', JSON.stringify(cfgExit));
+
   console.log(`Phase 7 checks: ${passed} passed, ${failed} failed`);
   if (failed > 0) process.exitCode = 1;
 }
@@ -742,8 +825,8 @@ try {
   await stopChild(workerChild);
   await stopChild(appServer);
   try {
-    await sql`delete from worker_heartbeats where worker_id = ${workerId}`;
-    await sql`delete from worker_instances where worker_id = ${workerId}`;
+    await sql`delete from worker_heartbeats where worker_id in (${workerId}, ${workerIdCfg})`;
+    await sql`delete from worker_instances where worker_id in (${workerId}, ${workerIdCfg})`;
   } catch (err) {
     console.error('cleanup DB failed:', err instanceof Error ? err.stack ?? err.message : String(err));
   }
