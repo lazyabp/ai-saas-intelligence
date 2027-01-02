@@ -1,5 +1,6 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { z, ZodError } from 'zod';
 import { validatedActionWithAdmin } from '@/lib/auth/middleware';
 import { IntelligenceError } from '@/lib/intelligence/service';
@@ -7,7 +8,11 @@ import { firstZodError } from '@/lib/intelligence/validation';
 import { linkCandidateModel, reviewChangeCandidate } from '@/lib/collection/review-state';
 import { runCollection } from '@/lib/collection/service';
 import { collectionExecutionMode } from '@/lib/jobs/execution-mode';
-import { createCollectionJob } from '@/lib/jobs/service';
+import {
+  cancelCollectionJob,
+  createCollectionJob,
+  retryCollectionJob
+} from '@/lib/jobs/service';
 
 function actionError(err: unknown): { error: string } {
   if (err instanceof ZodError) return { error: firstZodError(err) };
@@ -39,8 +44,11 @@ export const triggerCollectionAction = validatedActionWithAdmin(
           },
           { createdByUserId: admin.id }
         );
+        revalidatePath('/admin/monitoring');
         return {
-          success: `Collection job #${created.job.id} queued (${created.job.status})`
+          success: `Collection job #${created.job.id} queued (${created.job.status})`,
+          jobId: created.job.id,
+          jobStatus: created.job.status
         };
       }
       const result = await runCollection(
@@ -51,12 +59,51 @@ export const triggerCollectionAction = validatedActionWithAdmin(
         },
         admin.id
       );
+      revalidatePath('/admin/monitoring');
+      revalidatePath('/admin/reviews');
       if (result.status === 'failed') {
         return { error: `${result.errorCode}: ${result.errorMessage}` };
       }
       return {
         success: `Run #${result.runId}: ${result.candidatesCreated} candidate(s), contentChanged=${result.contentChanged}, skipped=${result.skippedDuplicates}`
       };
+    } catch (err) {
+      return actionError(err);
+    }
+  }
+);
+
+function parseJobIdFormValue(formData: FormData): number | null {
+  const raw = Number(formData.get('jobId'));
+  return Number.isInteger(raw) && raw > 0 ? raw : null;
+}
+
+export const retryJobAction = validatedActionWithAdmin(
+  z.any(),
+  async (_data, formData) => {
+    try {
+      const jobId = parseJobIdFormValue(formData);
+      if (jobId === null) return { error: 'Invalid job id.' };
+      const result = await retryCollectionJob(jobId);
+      revalidatePath('/admin/monitoring');
+      revalidatePath(`/admin/monitoring/jobs/${jobId}`);
+      return { success: 'retried', jobId, jobStatus: result.job.status };
+    } catch (err) {
+      return actionError(err);
+    }
+  }
+);
+
+export const cancelJobAction = validatedActionWithAdmin(
+  z.any(),
+  async (_data, formData) => {
+    try {
+      const jobId = parseJobIdFormValue(formData);
+      if (jobId === null) return { error: 'Invalid job id.' };
+      await cancelCollectionJob(jobId);
+      revalidatePath('/admin/monitoring');
+      revalidatePath(`/admin/monitoring/jobs/${jobId}`);
+      return { success: 'cancelled', jobId };
     } catch (err) {
       return actionError(err);
     }

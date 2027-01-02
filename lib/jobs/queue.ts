@@ -250,7 +250,7 @@ export async function getQueueHealth(): Promise<QueueHealth> {
   try {
     const producer = await getProducer();
     const raw = await withTimeout(
-      producer.queue.getJobCounts('waiting', 'active', 'completed', 'failed', 'delayed'),
+      producer.queue.getJobCounts('waiting', 'active', 'completed', 'failed', 'delayed', 'prioritized'),
       3000,
       'QUEUE_HEALTH_TIMEOUT'
     );
