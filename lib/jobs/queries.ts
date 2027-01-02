@@ -8,6 +8,7 @@ import { getQueueHealth } from './queue';
 import { countStaleRuns } from './recovery';
 import { serializeJob } from './service';
 import { getWorkerHealth } from './worker-registry';
+import { getNotificationDeliveryStats } from '@/lib/billing/alerts';
 
 function isoFromSql(value: unknown): string | null {
   if (value === null || value === undefined) return null;
@@ -91,13 +92,15 @@ async function getResultLogMetrics() {
 
 export async function getMonitoringOverview() {
   const now = new Date();
-  const [workerHealth, queue, jobMetrics, logMetrics, runMetrics] = await Promise.all([
-    getWorkerHealth(now),
-    getQueueHealth(),
-    getJobMetrics(now),
-    getResultLogMetrics(),
-    countStaleRuns(now)
-  ]);
+  const [workerHealth, queue, jobMetrics, logMetrics, runMetrics, notificationMetrics] =
+    await Promise.all([
+      getWorkerHealth(now),
+      getQueueHealth(),
+      getJobMetrics(now),
+      getResultLogMetrics(),
+      countStaleRuns(now),
+      getNotificationDeliveryStats()
+    ]);
 
   const terminal = jobMetrics.completed + jobMetrics.failed + jobMetrics.deadLetter;
   const providerSuccessRate = terminal > 0 ? jobMetrics.completed / terminal : null;
@@ -116,11 +119,12 @@ export async function getMonitoringOverview() {
     queue,
     jobs: jobMetrics,
     runs: runMetrics,
+    notifications: notificationMetrics,
     rates: {
       providerSuccessRate: roundRate(providerSuccessRate),
       parserFailureRate: roundRate(parserFailureRate),
       validationFailureRate: roundRate(validationFailureRate),
-      notificationDeliveryRate: null
+      notificationDeliveryRate: notificationMetrics.deliverySuccessRate
     }
   };
 }

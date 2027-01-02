@@ -10,6 +10,7 @@ import {
   aiReviewLogs
 } from '@/lib/db/intelligence-schema';
 import { IntelligenceError } from '@/lib/intelligence/service';
+import { dispatchPriceAlerts } from '@/lib/billing/alerts';
 import { conditionsDigest, type PricingCondition } from '@/lib/pricing/conditions';
 import { Decimal } from '@/lib/pricing/decimal';
 import { parsedCandidateSchema } from './validation';
@@ -113,6 +114,11 @@ export async function reviewChangeCandidate(
       }
 
       let resultingPriceVersionId: number | null = null;
+      // Internal-only: when approval publishes a brand-new price version with
+      // an actual price change, dispatch subscriber alerts after the commit.
+      // Page-hash-only approvals (isSamePrice) never trigger notifications.
+      let alertPriceVersionId: number | null = null;
+      let alertPreviousAmount: string | null = null;
 
       if (input.decision === 'approved') {
         const proposed = parsedCandidateSchema.safeParse(candidate.proposedPrice);
@@ -207,6 +213,8 @@ export async function reviewChangeCandidate(
             })
             .returning({ id: aiPriceVersions.id });
           resultingPriceVersionId = created.id;
+          alertPriceVersionId = created.id;
+          alertPreviousAmount = current ? Decimal.from(current.amount).toString() : null;
           await insertConditions(tx, created.id, data.conditions);
         }
 
@@ -232,10 +240,36 @@ export async function reviewChangeCandidate(
         resultingPriceVersionId
       });
 
-      return { candidateId: candidate.id, decision: input.decision, resultingPriceVersionId };
+      return {
+        candidateId: candidate.id,
+        decision: input.decision,
+        resultingPriceVersionId,
+        alertPriceVersionId,
+        alertPreviousAmount
+      };
     });
     safeRevalidate();
-    return outcome;
+    if (outcome.alertPriceVersionId !== null) {
+      try {
+        const dispatch = await dispatchPriceAlerts({
+          priceVersionId: outcome.alertPriceVersionId,
+          previousAmount: outcome.alertPreviousAmount
+        });
+        console.log(
+          `[review] alert dispatch for price ${outcome.alertPriceVersionId}: ${dispatch.status}` +
+            ` events=${dispatch.eventsCreated}/${dispatch.eventsExisting}` +
+            ` deliveries=${dispatch.deliveriesCreated}/${dispatch.deliveriesExisting}`
+        );
+      } catch (err) {
+        // dispatchPriceAlerts never throws, but keep approval safe regardless.
+        console.error('[review] alert dispatch failed:', err);
+      }
+    }
+    return {
+      candidateId: outcome.candidateId,
+      decision: outcome.decision,
+      resultingPriceVersionId: outcome.resultingPriceVersionId
+    };
   } catch (err) {
     mapDbError(err);
   }

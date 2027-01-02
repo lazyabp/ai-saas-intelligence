@@ -428,7 +428,8 @@ export async function notifyUser(
   userId: number,
   code: string,
   variables?: Record<string, unknown>,
-  locale?: Locale
+  locale?: Locale,
+  options?: { allowDuplicate?: boolean }
 ): Promise<SendTemplateResult> {
   try {
     const [user] = await db
@@ -450,6 +451,7 @@ export async function notifyUser(
       code,
       to: user.email,
       locale: resolved,
+      allowDuplicate: options?.allowDuplicate,
       variables: {
         userName: user.name || user.email.split('@')[0],
         userEmail: user.email,

@@ -15,6 +15,10 @@ import {
 } from '@/lib/db/schema';
 import { aiModels } from '@/lib/db/intelligence-schema';
 import { getCurrentPlanContext, getUsageSummary } from '@/lib/billing/server';
+import {
+  applyMonitorPreferenceChanges,
+  deleteMonitorForTeam
+} from '@/lib/billing/watchlists';
 import { parseCsv } from '@/lib/billing/csv';
 import { workloadSchema } from '@/lib/pricing/domain';
 import { getServerT } from '@/lib/i18n-server';
@@ -155,10 +159,7 @@ export async function toggleMonitorActiveAction(formData: FormData): Promise<voi
     .where(and(eq(priceMonitors.id, id), eq(priceMonitors.teamId, plan.teamId)))
     .limit(1);
   if (!row) return;
-  await db
-    .update(priceMonitors)
-    .set({ active: !row.active })
-    .where(and(eq(priceMonitors.id, id), eq(priceMonitors.teamId, plan.teamId)));
+  await applyMonitorPreferenceChanges(plan.teamId, id, { active: !row.active });
   revalidatePath('/dashboard/monitors');
 }
 
@@ -173,10 +174,10 @@ export async function toggleMonitorEmailAction(formData: FormData): Promise<void
     .where(and(eq(priceMonitors.id, id), eq(priceMonitors.teamId, plan.teamId)))
     .limit(1);
   if (!row) return;
-  await db
-    .update(priceMonitors)
-    .set({ emailEnabled: !row.emailEnabled })
-    .where(and(eq(priceMonitors.id, id), eq(priceMonitors.teamId, plan.teamId)));
+  const nextEmailEnabled = !row.emailEnabled;
+  // Enabling email alerts requires the priceAlerts entitlement (Free plans).
+  if (nextEmailEnabled && !plan.entitlements.priceAlerts) return;
+  await applyMonitorPreferenceChanges(plan.teamId, id, { emailEnabled: nextEmailEnabled });
   revalidatePath('/dashboard/monitors');
 }
 
@@ -185,9 +186,7 @@ export async function deleteMonitorAction(formData: FormData): Promise<void> {
   if (!plan.userId || !plan.teamId) return;
   const id = Number(formData.get('id'));
   if (!Number.isInteger(id)) return;
-  await db
-    .delete(priceMonitors)
-    .where(and(eq(priceMonitors.id, id), eq(priceMonitors.teamId, plan.teamId)));
+  await deleteMonitorForTeam(plan.teamId, id);
   revalidatePath('/dashboard/monitors');
 }
 

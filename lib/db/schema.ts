@@ -1,6 +1,7 @@
 import {
   pgTable,
   serial,
+  bigserial,
   varchar,
   text,
   timestamp,
@@ -10,6 +11,7 @@ import {
   boolean,
   uniqueIndex,
   index,
+  check,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { relations } from 'drizzle-orm';
@@ -335,7 +337,49 @@ export const priceAlertEvents = pgTable(
     summary: text('summary').notNull(),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
-  (table) => [index('price_alert_events_team_idx').on(table.teamId)]
+  (table) => [
+    index('price_alert_events_team_idx').on(table.teamId),
+    uniqueIndex('price_alert_events_version_monitor_unique')
+      .on(table.priceVersionId, table.monitorId)
+      .where(sql`${table.priceVersionId} IS NOT NULL AND ${table.monitorId} IS NOT NULL`),
+  ]
+);
+
+// Durable delivery queue/state per alert event + channel + recipient. The
+// control plane composes and sends emails (workers never hold email secrets).
+export const notificationDeliveries = pgTable(
+  'notification_deliveries',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    eventId: integer('event_id')
+      .notNull()
+      .references(() => priceAlertEvents.id, { onDelete: 'cascade' }),
+    channel: varchar('channel', { length: 24 }).notNull().default('email'),
+    userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
+    status: varchar('status', { length: 24 }).notNull().default('queued'),
+    attempts: integer('attempts').notNull().default(0),
+    providerId: varchar('provider_id', { length: 128 }),
+    lastError: text('last_error'),
+    sentAt: timestamp('sent_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('notification_deliveries_event_channel_user_unique').on(
+      table.eventId,
+      table.channel,
+      table.userId
+    ),
+    index('notification_deliveries_status_created_idx').on(table.status, table.createdAt),
+    check(
+      'notification_deliveries_channel_check',
+      sql`${table.channel} IN ('email', 'in_app')`
+    ),
+    check(
+      'notification_deliveries_status_check',
+      sql`${table.status} IN ('queued', 'sent', 'failed', 'skipped')`
+    ),
+  ]
 );
 
 export const costBudgets = pgTable(

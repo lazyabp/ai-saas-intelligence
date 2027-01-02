@@ -99,6 +99,13 @@
       "when": 1798782415820,
       "tag": "0013_worker_architecture",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798861508877,
+      "tag": "0014_notifications",
+      "breakpoints": true
     }
   ]
 }
