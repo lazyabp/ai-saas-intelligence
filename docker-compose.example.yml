@@ -1,0 +1,164 @@
+# Example production topology: Web (Next.js + control plane) + Worker replicas + Redis.
+# Copy to docker-compose.yml, provide a .env file (see .env.example), and NEVER
+# commit real secrets. Optional local PostgreSQL runs only with the "local-db" profile:
+#
+#   cp .env.example .env                 # fill in real values
+#   docker compose --profile local-db up -d postgres   # optional local DB
+#   docker compose --profile tools run --rm migrate    # apply migrations
+#   docker compose up -d --build                       # web + redis + 2 workers
+#   docker compose up -d --scale worker=3              # scale workers
+#
+# See docs/DEPLOYMENT_RUNBOOK.md for the full runbook.
+name: ai-pricing-platform
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ai-pricing-web:latest
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: true
+    environment:
+      NODE_ENV: production
+      # Container-internal address of the bundled Redis; override for managed Redis/TLS.
+      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379/0
+      BASE_URL: ${BASE_URL:-http://localhost:3000}
+      POSTGRES_URL: ${POSTGRES_URL:?set POSTGRES_URL in .env}
+      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env}
+      # Production default: enqueue work for workers (inline is the rollback switch).
+      COLLECTION_EXECUTION_MODE: ${COLLECTION_EXECUTION_MODE:-queued}
+      COLLECTION_SCHEDULER_ENABLED: ${COLLECTION_SCHEDULER_ENABLED:-1}
+      NOTIFICATION_DELIVERY_MODE: ${NOTIFICATION_DELIVERY_MODE:-queued}
+      COLLECTION_FIXTURE_DIR: ""
+    ports:
+      # Prefer placing a TLS-terminating reverse proxy in front and binding this to 127.0.0.1.
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.status < 500 ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  worker:
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+    image: ai-pricing-worker:latest
+    restart: unless-stopped
+    # Worker gets ONLY worker-scoped variables (no Stripe/Resend/OAuth/DB secrets).
+    # WORKER_ID is intentionally omitted: each replica generates a unique id.
+    environment:
+      NODE_ENV: production
+      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379/0
+      INTERNAL_API_URL: http://web:3000
+      WORKER_API_KEY: ${WORKER_API_KEY:?provision with worker/scripts/issue-credential.mjs and set in .env}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
+      WORKER_PROVIDER_LIMIT: ${WORKER_PROVIDER_LIMIT:-1}
+      WORKER_POLL_INTERVAL: ${WORKER_POLL_INTERVAL:-5000}
+      WORKER_SHUTDOWN_TIMEOUT: ${WORKER_SHUTDOWN_TIMEOUT:-30000}
+      WORKER_JOB_TIMEOUT_MS: ${WORKER_JOB_TIMEOUT_MS:-60000}
+    depends_on:
+      web:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    # Adjust with `docker compose up -d --scale worker=N` (overrides replicas).
+    deploy:
+      replicas: 2
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # AOF + RDB persistence; noeviction required for reliable queue behavior.
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --save
+      - "60"
+      - "1000"
+      - --maxmemory-policy
+      - noeviction
+      - --requirepass
+      - ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep -q PONG
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    # Not published to the host: only reachable by web/worker on the internal network.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # One-off migration runner: `docker compose --profile tools run --rm migrate`
+  migrate:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ai-pricing-web:latest
+    env_file:
+      - path: .env
+        required: true
+    environment:
+      NODE_ENV: production
+      POSTGRES_URL: ${POSTGRES_URL:?set POSTGRES_URL in .env}
+    command: ["pnpm", "db:migrate"]
+    restart: "no"
+
+  # Optional local PostgreSQL for single-host evaluation (never for real production data).
+  postgres:
+    profiles: ["local-db"]
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-saas}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-saas_starter}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  redis_data:
+  postgres_data:

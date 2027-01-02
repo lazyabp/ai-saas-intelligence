@@ -231,6 +231,21 @@ In your Vercel project settings (or during deployment), add all the necessary en
 4. `POSTGRES_URL`: Set this to your production database URL.
 5. `AUTH_SECRET`: Set this to a random string. `openssl rand -base64 32` will generate one.
 
+### Docker / Worker deployment
+
+Container and distributed-worker deployment artifacts live at the repository root:
+
+- `Dockerfile` — Next.js web + control plane image
+- `worker/Dockerfile` — standalone BullMQ worker image (build context: repository root)
+- `docker-compose.example.yml` — web + worker replicas + Redis (+ optional local PostgreSQL) reference topology
+- `.dockerignore` — never sends `.env`, secrets or local artifacts into images
+
+Runbooks and checklists:
+
+- [docs/DEPLOYMENT_RUNBOOK.md](docs/DEPLOYMENT_RUNBOOK.md) — environment reference, migrations, Redis, worker issuance/scaling, cron jobs, reverse proxy, monitoring/alerting
+- [docs/BACKUP_RECOVERY.md](docs/BACKUP_RECOVERY.md) — PostgreSQL + Redis backup, restore and recovery runbooks
+- [docs/PRODUCTION_READINESS_CHECKLIST.md](docs/PRODUCTION_READINESS_CHECKLIST.md) — pre-launch checklist with evidence
+
 ## Database Schema
 
 ```

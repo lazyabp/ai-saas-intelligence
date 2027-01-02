@@ -1,0 +1,45 @@
+# Docker build context exclusions (BuildKit / Docker).
+# Never send local secrets, build outputs or test artifacts into images.
+
+.git
+.gitignore
+.gitattributes
+
+# Dependencies and build outputs (rebuilt inside the image)
+node_modules
+.next
+out
+build
+coverage
+worker/dist
+*.tsbuildinfo
+
+# Local environment and secret files (inject configuration at runtime)
+.env
+.env.*
+!.env.example
+*.pem
+
+# Local-only test fixtures and generated logs
+fixtures
+*.log
+.tmp-*
+
+# Test scripts are not part of production images
+**/*.check.mjs
+
+# Repository metadata / documentation / local tooling
+docs
+README.md
+LICENSE
+AGENTS.md
+API-Driver.md
+PROJECT_SPEC.md
+UI/
+postgres_data/
+.vscode
+.idea
+.DS_Store
+.mint.mjs
+.uid.mjs
+bun.lock
